@@ -9,7 +9,8 @@ import { monthReviewFor, usedLongEnough, weekReviewFor, weekReviewHasContent } f
 import { firstUseDate } from './reviews.js';
 import { DISPLAY_NAME_MAX } from './settings.js';
 import { nudgesOn } from './attention.js';
-import { buildDayView, prepareSnapshot } from './day-view.js';
+import { buildDayView, isSetAside, prepareSnapshot } from './day-view.js';
+import { reminderMinutes } from '../domain/habit-reminders.js';
 
 export const DEFAULT_REMINDER_TIME = '08:00';
 /** Hoeveel dagen vooruit we de samenvatting meegeven: zo klopt de melding ook als je een paar dagen niet opent. */
@@ -73,6 +74,83 @@ export function rearmDate({ time, now, timeZone }) {
   const nowMinutes = Number(parts.hour) * 60 + Number(parts.minute);
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes > nowMinutes ? null : `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+// --- de meldingen van je habits (docs/MELDINGEN-PER-HABIT.md) ---------------------------------------------------------------------------
+/** Hoeveel dagen vooruit we de meldingen van je habits meegeven: een paar dagen niet openen levert zo geen stortvloed op, en de lijst blijft klein. */
+export const HABIT_REMINDER_DAYS = 3;
+/** Zo veel bytes mag de lijst hooguit zijn (de server weigert meer dan 16000, zie migratie 0013). */
+export const HABIT_REMINDERS_MAX_BYTES = 15000;
+/** Is het moment van een melding vandaag al langer geleden dan dit, dan komt hij niet meer: ook niet als je de taak nu pas inplant. De cron draait elke 5 minuten. */
+export const HABIT_REMINDER_CATCH_UP_MINUTES = 5;
+
+/** Minuten sinds middernacht, nu, in de tijdzone van het toestel. */
+export function localMinutes(now, timeZone) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  return Number(parts.hour) * 60 + Number(parts.minute);
+}
+
+/**
+ * Gaat een melding met `daysBefore` over deze dag (de view van de dag van de taak)? Ja als de taak die dag aan de beurt is: een vaste dag, een dag van de
+ * maand, of een flexibele taak die je op die dag hebt ingepland (een flexibele taak zonder dag in de stapel krijgt geen melding). Niet als die dag is
+ * overgeslagen, de taak die dag is overgeslagen of opgegeven, of de taak al klaar is (ook als hij zijn aantal voor de periode al haalde). Een melding op de dag zelf
+ * komt ook niet meer als de taak al is afgevinkt; een melding dagen ervoor gaat over wat nog moet gebeuren en komt gewoon.
+ */
+function remindsFor(view, habitId, daysBefore) {
+  if (view.skipDay) return false;
+  const cards = view.groups.flatMap((group) => group.entries).filter((entry) => entry.habitId === habitId);
+  if (cards.length === 0) return false;
+  if (cards.every(isSetAside)) return false;
+  if (cards.some((entry) => entry.overdue === true)) return false; // een dag van de maand die voorbij is blijft open staan, maar daar komt geen melding meer voor
+  if (cards.some((entry) => entry.kind === 'period' && entry.satisfied)) return false;
+  if (daysBefore === 0 && cards.every((entry) => entry.doneToday || isSetAside(entry))) return false;
+  return true;
+}
+
+/**
+ * { days: { 'YYYY-MM-DD': [{ k, t, n, x? }] } }: de meldingen van je habits die er voor vandaag en de dagen erna aan de beurt zijn, op de dag waarop ze komen.
+ *   k  een vaste sleutel (habit en plaats in de lijst), waarmee de server per melding en dag onthoudt dat hij verstuurd is
+ *   t  het tijdstip, n de naam van de habit (de titel), x de eigen tekst (weggelaten als je er geen schreef)
+ * Een melding "1 dag ervoor" voor een taak van woensdag staat dus onder dinsdag. Voor vandaag alleen wat nog komt (zie HABIT_REMINDER_CATCH_UP_MINUTES).
+ * Past de lijst niet in `maxBytes`, dan vallen de meldingen die het verst weg liggen af.
+ */
+export function buildHabitReminders({ snapshot, today, now = new Date(), timeZone, days = HABIT_REMINDER_DAYS, maxBytes = HABIT_REMINDERS_MAX_BYTES }) {
+  const withReminders = snapshot.habits.filter((habit) => Array.isArray(habit.reminders) && habit.reminders.length > 0);
+  if (withReminders.length === 0) return { days: {} };
+  const prepared = prepareSnapshot(snapshot);
+  const views = new Map();
+  // zonder doorschuiven: een kaart "Van gisteren" krijgt nooit een melding
+  const viewOf = (date) => {
+    if (!views.has(date)) views.set(date, buildDayView({ snapshot, date, today, prepared, carry: false }));
+    return views.get(date);
+  };
+  const nowMinutes = localMinutes(now, timeZone);
+
+  const flat = [];
+  for (let i = 0; i < days; i++) {
+    const date = addDays(today, i);
+    const found = [];
+    for (const habit of withReminders) {
+      habit.reminders.forEach((reminder, index) => {
+        if (date === today && reminderMinutes(reminder.time) < nowMinutes - HABIT_REMINDER_CATCH_UP_MINUTES) return;
+        if (!remindsFor(viewOf(addDays(date, reminder.daysBefore)), habit.id, reminder.daysBefore)) return;
+        found.push({ date, entry: { k: `${habit.id}.${index}`, t: reminder.time, n: habit.name, ...(reminder.text ? { x: reminder.text } : {}) } });
+      });
+    }
+    flat.push(...found.sort((a, b) => a.entry.t.localeCompare(b.entry.t)));
+  }
+
+  const build = (list) => {
+    const out = {};
+    for (const { date, entry } of list) (out[date] ??= []).push(entry);
+    return { days: out };
+  };
+  const size = (list) => new TextEncoder().encode(JSON.stringify(build(list))).length;
+  let kept = flat;
+  while (kept.length > 0 && size(kept) > maxBytes) kept = kept.slice(0, -1);
+  return build(kept);
 }
 
 /** Draait dit op Android? Alleen daar helpt de uitleg over batterij-instellingen. */

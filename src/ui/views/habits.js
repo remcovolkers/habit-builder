@@ -75,6 +75,7 @@ function row(habit, section, today, info, order = null) {
   const meta = [formatSchedule(currentSchedule(habit, today))];
   if (hasMultipleDayparts(habit)) meta.push(habitDayparts(habit).map((part) => nl.dayparts[part].toLowerCase()).join(' en '));
   if (section === 'planned') meta.push(nl.habits.startsOn(formatDateShort(habit.startDate)));
+  if (Array.isArray(habit.reminders) && habit.reminders.length > 0) meta.push(nl.habits.reminderMeta(habit.reminders.length));
   return h('li', { class: 'habit-row', dataset: { color: habit.color, section, reordering: order ? 'true' : null } },
     h('a', { class: 'habit-row__link', href: `#/habits/${encodeURIComponent(habit.id)}` },
       h('span', { class: 'habit-row__icon', 'aria-hidden': 'true' }, habitIcon(habit.icon)),

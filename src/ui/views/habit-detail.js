@@ -264,6 +264,10 @@ function renderDetail(detail) {
 
       habit.why ? h('section', { class: 'card card--quiet' }, h('span', { class: 'kicker' }, nl.detail.personal.why), h('p', { class: 'quote' }, `“${habit.why}”`)) : null,
       habit.cue ? h('section', { class: 'card card--quiet' }, h('span', { class: 'kicker' }, nl.detail.personal.cue), h('p', { class: 'card__text' }, habit.cue)) : null,
+      Array.isArray(habit.reminders) && habit.reminders.length > 0
+        ? h('section', { class: 'card card--quiet', id: 'detailReminders' }, h('span', { class: 'kicker' }, nl.detail.personal.reminders),
+          h('ul', { class: 'detail-reminders' }, ...habit.reminders.map((r) => h('li', { class: 'card__text' }, nl.detail.reminderLine(r.daysBefore, r.time, r.text)))))
+        : null,
       habit.minimalVersion ? h('section', { class: 'card card--quiet' }, h('span', { class: 'kicker' }, nl.detail.personal.minimal), h('p', { class: 'card__text' }, habit.minimalVersion)) : null,
 
       tip
