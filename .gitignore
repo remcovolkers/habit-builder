@@ -10,3 +10,8 @@ supabase/.branches/
 docs/icons/galerij.html
 tools/film/out/
 tools/film/.venv/
+
+# persoonlijke gegevens (export en overzichten van de eigen habits)
+android/databackup.json
+android/mijn-habits.md
+android/habits-schoon-start.json

@@ -11,6 +11,7 @@ import { DEFAULT_GRADUATION_DAYS, PLAN_AHEAD_DAYS } from '../domain/constants.js
 import { clampCounter, counterDoneValue, counterStatus } from '../domain/counter.js';
 import { donePartsOf, habitDayparts, hasMultipleDayparts, partsStatus } from '../domain/dayparts.js';
 import { sortDayparts } from '../domain/habit.js';
+import { cleanReminders } from '../domain/habit-reminders.js';
 import { isGrowing } from '../domain/growth.js';
 import { canBackfill } from '../domain/rules.js';
 import { scheduleAt } from '../domain/schedule.js';
@@ -248,6 +249,7 @@ export const sameSchedule = (a, b) => JSON.stringify(normalizeSchedule(a)) === J
 export function applyHabitForm({ existing = null, values, today, sortOrder = 0 }) {
   // meerdere dagdelen: alleen bij twee of meer, in de volgorde van de dag; het eerste is ook `daypart`
   const dayparts = Array.isArray(values.dayparts) && new Set(values.dayparts).size > 1 ? sortDayparts([...new Set(values.dayparts)]) : null;
+  const reminders = cleanReminders(values.reminders);
   const common = {
     name: String(values.name ?? '').trim(),
     icon: values.icon,
@@ -263,6 +265,7 @@ export function applyHabitForm({ existing = null, values, today, sortOrder = 0 }
     return {
       ...common,
       ...(dayparts ? { dayparts } : {}),
+      ...(reminders ? { reminders } : {}),
       status: 'active',
       startDate: values.startDate,
       endDate: null,
@@ -276,6 +279,8 @@ export function applyHabitForm({ existing = null, values, today, sortOrder = 0 }
   const next = { ...existing, ...common };
   if (dayparts) next.dayparts = dayparts;
   else delete next.dayparts;
+  if (reminders) next.reminders = reminders;
+  else delete next.reminders;
   if (existing.startDate > today) {
     next.startDate = values.startDate;
     next.schedules = [{ effectiveFrom: values.startDate, schedule: values.schedule }];

@@ -44,6 +44,7 @@ Een mobiel-eerst PWA waarmee je gewoontes bouwt: terugkerende habits met een cad
 | Agenda op Vandaag ([AGENDA.md](AGENDA.md)) en een dag overslaan ([DAG-OVERSLAAN.md](DAG-OVERSLAAN.md)) | klaar, 1.5.0 en 1.5.1 |
 | Een taak naar een ander dagdeel slepen en "Hoe ging je dag?" ([DAGDEEL-EN-DAGREFLECTIE.md](DAGDEEL-EN-DAGREFLECTIE.md)) | klaar en live (vraagt migratie 0011 op productie) |
 | Uitbouwen, prestaties per habit, reeksen in weken en maanden, herijken, review pas na drie dagen ([FEEDBACKRONDE-2026-11.md](FEEDBACKRONDE-2026-11.md)) | gebouwd in `develop`, geen servermigratie, geen versieverhoging |
+| Meldingen per habit: een eigen melding met eigen tekst op een eigen moment, ook de dag ervoor ([MELDINGEN-PER-HABIT.md](MELDINGEN-PER-HABIT.md)) | gebouwd op `feature/meldingen-per-habit`, vraagt migratie 0013 en de nieuwe Edge Function, geen versieverhoging |
 
 ## Dekking van de eisen (stand versie 1)
 

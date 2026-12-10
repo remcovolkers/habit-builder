@@ -283,6 +283,63 @@ export function dueExtras(subscription, now) {
   return due;
 }
 
+// --- de meldingen van je habits (docs/MELDINGEN-PER-HABIT.md) -------------------------------------------------------------------------
+// De app rekent uit welke meldingen er de komende dagen aan de beurt zijn en zet ze, per dag waarop ze komen, in `habit_reminders`:
+//   { days: { '2026-10-13': [{ k: '<habit>.0', t: '18:00', n: 'Koken', x: 'Moet je nog vlees uit de vriezer halen?' }] } }
+// De server hoeft dus niets van schema's of planning te begrijpen: op het moment t van de lokale dag stuurt hij n als titel en x als tekst.
+/** Een melding van een habit vervalt als het moment al zo veel minuten voorbij is (de cron lag stil, het toestel was uit): liever niets dan te laat. */
+export const HABIT_GRACE_MINUTES = 30;
+const HABIT_TTL_SECONDS = 30 * 60;
+const HABIT_MAX_DUE = 20;
+const HABIT_DEFAULT_BODY = 'Het is tijd.';
+
+/** Een tekst uit de lijst, veilig: een tekenreeks, witruimte samengevouwen, bijgesneden. */
+const cleanText = (value, max) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+
+/** Een korte, vaste naam voor een melding (het Web Push-onderwerp mag hoogstens 32 tekens zijn, en een UUID is al 36). */
+function shortHash(text) {
+  let a = 0x811c9dc5;
+  let b = 0x9747b28c;
+  for (let i = 0; i < text.length; i++) {
+    a = Math.imul(a ^ text.charCodeAt(i), 0x01000193) >>> 0;
+    b = Math.imul(b ^ text.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  return a.toString(36) + b.toString(36);
+}
+
+/** De meldingen van habits die nu aan de beurt zijn voor dit abonnement: [{ claim, entry }]. `claim` (datum en sleutel) is wat als "gemeld" wordt vastgelegd. */
+export function dueHabitReminders(subscription, now) {
+  let moment;
+  try {
+    moment = localMoment(now, subscription.timezone);
+  } catch {
+    return []; // onbekende tijdzone: liever niets sturen dan op een verkeerd moment
+  }
+  const list = subscription.habit_reminders?.days?.[moment.date];
+  if (!Array.isArray(list)) return [];
+  const due = [];
+  for (const entry of list) {
+    if (typeof entry?.k !== 'string' || entry.k === '' || entry.k.length > 120) continue;
+    const match = TIME_RE.exec(typeof entry.t === 'string' ? entry.t : '');
+    if (!match) continue;
+    const late = moment.minutes - (Number(match[1]) * 60 + Number(match[2]));
+    if (late >= 0 && late < HABIT_GRACE_MINUTES) due.push({ claim: `${moment.date}|${entry.k}`, entry });
+    if (due.length >= HABIT_MAX_DUE) break;
+  }
+  return due;
+}
+
+/** De melding van één habit: de naam als titel, jouw tekst als inhoud (leeg = een standaardtekst). Een tik opent Vandaag. */
+export function composeHabitMessage(entry) {
+  return {
+    title: cleanText(entry.n, 60) || 'Habit Builder',
+    body: cleanText(entry.x, 120) || HABIT_DEFAULT_BODY,
+    url: './#/today',
+    tag: `hb-${shortHash(String(entry.k ?? 'test'))}`, // elke melding een eigen onderwerp, zodat ze elkaar niet vervangen
+    ttl: HABIT_TTL_SECONDS,
+  };
+}
+
 /**
  * De tekst van een extra melding, of null als er niets te melden is. De samenvatting per dag is
  * [gepland, stapel, aandacht, review, maandreview, nog open, dag nog niet afgesloten, weekreview klaar]; een oudere app stuurt er minder, dan is de rest "niets".
@@ -369,9 +426,30 @@ function createDb({ url, key, fetchImpl }) {
     return response.status === 204 ? null : response.json();
   };
   const columns = 'id,user_id,platform,endpoint,p256dh,auth,fcm_token,remind_time,timezone,summary,last_notified_date,notify_evening,notify_review,last_evening_date,last_review_open,last_review_closing';
+  // Met de lijst van habit-meldingen (migratie 0013). Staat de kolom er nog niet, dan werkt alles zoals voorheen: de ochtend- en extra meldingen mogen er nooit van afhangen.
+  const select = async (filter) => {
+    try {
+      return await call(`push_subscriptions?select=${columns},habit_reminders${filter}`);
+    } catch (error) {
+      if (!/habit_reminders/.test(String(error?.message))) throw error;
+      return call(`push_subscriptions?select=${columns}${filter}`);
+    }
+  };
   return {
-    all: () => call(`push_subscriptions?select=${columns}&limit=1000`),
-    forUser: (userId) => call(`push_subscriptions?select=${columns}&user_id=eq.${encodeURIComponent(userId)}`),
+    all: () => select('&limit=1000'),
+    forUser: (userId) => select(`&user_id=eq.${encodeURIComponent(userId)}`),
+    /** Claimt een melding van een habit voor één dag: de eerste die hem invoegt mag hem versturen, een tweede gelijktijdige run krijgt een conflict. */
+    claimHabit: async (id, claim) => {
+      const rows = await call('habit_reminder_claims', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+        body: JSON.stringify({ subscription_id: id, claim }),
+      });
+      return Array.isArray(rows) && rows.length > 0;
+    },
+    releaseHabit: (id, claim) => call(`habit_reminder_claims?subscription_id=eq.${encodeURIComponent(id)}&claim=eq.${encodeURIComponent(claim)}`, { method: 'DELETE' }),
+    /** Claims beginnen met hun datum: alles van vóór `date` is oud. */
+    cleanupHabitClaims: (date) => call(`habit_reminder_claims?claim=lt.${encodeURIComponent(date)}`, { method: 'DELETE' }),
     /** Claimt "vandaag gemeld" alleen als dat nog niet zo stond: twee gelijktijdige runs sturen dus niet dubbel. */
     claim: async (id, date) => {
       const rows = await call(`push_subscriptions?id=eq.${encodeURIComponent(id)}&or=(last_notified_date.is.null,last_notified_date.neq.${date})`, {
@@ -515,7 +593,36 @@ async function deliverExtras({ subscriptions, db, vapid, fcmAccount = null, fetc
   return result;
 }
 
+/**
+ * De meldingen van habits die nu aan de beurt zijn: per apparaat per melding eerst claimen (dan stuurt een tweede run niets dubbel), dan versturen.
+ * Mislukt het versturen, dan gaat de claim terug zodat de volgende ronde het opnieuw probeert (binnen het halve uur dat een melding geldig blijft).
+ */
+async function deliverHabitReminders({ subscriptions, db, vapid, fcmAccount = null, fetchImpl, now }) {
+  const result = { sent: 0, skipped: 0, removed: 0, failed: 0, decisions: [] };
+  for (const subscription of subscriptions) {
+    for (const { claim, entry } of dueHabitReminders(subscription, now)) {
+      const decide = (outcome) => result.decisions.push({ id: shortId(subscription.id), kind: 'habit', outcome });
+      if (!(await db.claimHabit(subscription.id, claim))) {
+        result.skipped++;
+        decide('al_gemeld');
+        continue;
+      }
+      const sent = await transmit({ subscription, message: composeHabitMessage(entry), vapid, fcmAccount, fetchImpl, now });
+      result[sent.counter]++;
+      decide(sent.decision);
+      if (sent.retry) await db.releaseHabit(subscription.id, claim).catch(() => {}); // volgende ronde opnieuw proberen
+      if (sent.gone) {
+        await db.remove(subscription.id);
+        break; // de rij is weg: de andere meldingen voor dit toestel hoeven niet meer
+      }
+    }
+  }
+  return result;
+}
+
 const shortId = (id) => String(id).slice(0, 8);
+
+const entryOfHabit = (subscription, local) => (local ? subscription.habit_reminders?.days?.[local.date] : undefined);
 
 /** Per apparaat de gegevens waarop "aan de beurt" gebaseerd is, zonder gevoelige velden. Voor het zoeken naar een reden. */
 export function inspect(subscription, now) {
@@ -539,6 +646,8 @@ export function inspect(subscription, now) {
     notify_evening: subscription.notify_evening === true,
     notify_review: subscription.notify_review === true,
     extras_due: dueExtras(subscription, now).map((extra) => extra.kind),
+    habit_reminders_today: Array.isArray(entryOfHabit(subscription, local)) ? entryOfHabit(subscription, local).length : 0,
+    habit_reminders_due: dueHabitReminders(subscription, now).length,
     last_extras: { evening: subscription.last_evening_date ?? null, review_open: subscription.last_review_open ?? null, review_closing: subscription.last_review_closing ?? null },
   };
 }
@@ -576,12 +685,18 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = new
     // de rijen die in de ochtendronde zijn verwijderd (verlopen abonnement) hoeven niet nog eens
     const gone = new Set(morning.decisions.filter((decision) => decision.outcome.startsWith('abonnement_verlopen')).map((decision) => decision.id));
     const extras = await deliverExtras({ subscriptions: all.filter((subscription) => !gone.has(shortId(subscription.id))), db, vapid, fcmAccount, fetchImpl, now });
+    for (const decision of extras.decisions) if (decision.outcome.startsWith('abonnement_verlopen')) gone.add(decision.id);
+    const habit = await deliverHabitReminders({ subscriptions: all.filter((subscription) => !gone.has(shortId(subscription.id))), db, vapid, fcmAccount, fetchImpl, now });
+    // oude claims opruimen: alleen als er meldingen van habits in de lijst staan, en een misser is geen ramp
+    if (all.some((subscription) => Object.keys(subscription.habit_reminders?.days ?? {}).length > 0)) {
+      await db.cleanupHabitClaims(new Date(now.getTime() - 8 * 86_400_000).toISOString().slice(0, 10)).catch(() => {});
+    }
     const outcome = {
-      sent: morning.sent + extras.sent, skipped: morning.skipped + extras.skipped, removed: morning.removed + extras.removed, failed: morning.failed + extras.failed,
-      decisions: [...morning.decisions, ...extras.decisions],
+      sent: morning.sent + extras.sent + habit.sent, skipped: morning.skipped + extras.skipped + habit.skipped, removed: morning.removed + extras.removed + habit.removed, failed: morning.failed + extras.failed + habit.failed,
+      decisions: [...morning.decisions, ...extras.decisions, ...habit.decisions],
     };
     const body = { mode: 'cron', at: now.toISOString(), checked: all.length, due: due.length, ...outcome, inspect: all.map((subscription) => inspect(subscription, now)) };
-    if (due.length > 0 || extras.decisions.length > 0) console.log('cron', JSON.stringify({ due: due.length, sent: outcome.sent, skipped: outcome.skipped, removed: outcome.removed, failed: outcome.failed, decisions: outcome.decisions }));
+    if (due.length > 0 || extras.decisions.length > 0 || habit.decisions.length > 0) console.log('cron', JSON.stringify({ due: due.length, sent: outcome.sent, skipped: outcome.skipped, removed: outcome.removed, failed: outcome.failed, decisions: outcome.decisions }));
     return json(200, body);
   }
 
@@ -608,8 +723,12 @@ export async function handleRequest(request, { env, fetchImpl = fetch, now = new
     if (delay > 0) await sleep(delay * 1000);
     const at = new Date(now.getTime() + delay * 1000);
     const kind = typeof body.kind === 'string' && EXTRA_KINDS[body.kind] ? body.kind : null;
+    // een voorbeeld van een melding van een habit: de titel en tekst komen van de app (jouw tekst uit het formulier), met dezelfde begrenzing als bij een echte melding
+    const habitExample = body.kind === 'habit';
     // met `kind`: de echte tekst van die extra melding (ook als er nu niets te melden zou zijn), zodat je hem kunt zien zonder tot 23:00 te wachten
-    const test = (subscription) => (kind
+    const test = (subscription) => (habitExample
+      ? composeHabitMessage({ k: 'voorbeeld', n: cleanText(body.title, 60) || 'Voorbeeld', x: body.text })
+      : kind
       ? composeExtra(kind, subscription, at, { force: true })
       : { title: 'Testmelding', body: composeMessage(subscription, at)?.body ?? 'Het werkt. Vandaag is er niets in te plannen.', url: './#/today' });
     const results = { sent: 0, skipped: 0, removed: 0, failed: 0 };
