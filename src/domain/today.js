@@ -3,6 +3,8 @@
 import { computeUnits } from './units.js';
 import { neededInWindow } from './planning.js';
 import { isTracked } from './rules.js';
+import { addDays } from './dates.js';
+import { BACKFILL_DAYS } from './constants.js';
 
 const counts = (status) => status === 'done' || status === 'minimal';
 
@@ -16,9 +18,12 @@ const counts = (status) => status === 'done' || status === 'minimal';
  *   pool      – de stapel: flexibele habits van de lopende week/maand die niet vandaag zijn ingepland. Elke kaart weet ook op welke andere dagen hij al
  *               is ingepland (plannedDates: vanaf de echte vandaag, in dezelfde week of maand, zonder gelogde dag) en hoeveel keren er dan nog
  *               zonder dag zijn (missingToPlan); alles gedekt = covered (dag-view.js)
+ * Doorschuiven (`carry`, alleen op de echte vandaag): een vaste-dagtaak waarvan de laatste geplande dag is gemist staat er ook, met `carriedFrom` (de gemiste dag).
+ * Eén kaart per habit: valt vandaag zelf ook op een geplande dag, dan komt de taak gewoon terug en is er niets door te schuiven (geen tweede kaart, geen label). Staat de taak
+ * vandaag niet gepland, dan is de kaart `carriedOnly` en weet hij zijn `carriedFrom`. Het gat zelf blijft in de voortgang staan (units, heatmap, punten): doorschuiven is alleen een rustige herinnering.
  * Volgorde = volgorde van `bundles`; sorteren is aan de UI.
  */
-export function buildToday({ bundles, dayPlans = [], today, now = today }) {
+export function buildToday({ bundles, dayPlans = [], today, now = today, carry = true }) {
   const scheduled = [];
   const planned = [];
   const pool = [];
@@ -45,6 +50,10 @@ export function buildToday({ bundles, dayPlans = [], today, now = today }) {
     const base = { habitId: habit.id, loggedToday: loggedToday ?? null, valueToday, partsToday, noteToday, doneToday: counts(loggedToday) };
 
     const dayUnit = units.find((u) => u.kind === 'day' && u.start === today);
+    const missedUnit = !dayUnit && carry && today === now ? carriedUnit({ units, checkIns, today }) : null;
+    if (missedUnit) {
+      scheduled.push({ ...base, kind: 'day', unit: missedUnit, overdue: false, recovery: false, carriedFrom: missedUnit.end, carriedOnly: true });
+    }
     if (dayUnit) {
       // herstelmoment (PLAN §2): de vorige geplande dag is gemist, dit is de eerstvolgende gelegenheid.
       // Gemist is een dag pas als hij voorbij is: kijk je vooruit en is vandaag nog niet afgevinkt, dan is er niets gemist (`now` = de echte vandaag).
@@ -92,4 +101,16 @@ export function buildToday({ bundles, dayPlans = [], today, now = today }) {
   }
 
   return { scheduled, planned, pool };
+}
+
+/**
+ * De gemiste dag die op vandaag doorschuift, of null. Het gaat om de laatste gemiste geplande dag van een vaste-dagtaak, hooguit BACKFILL_DAYS geleden
+ * (zo ver mag je hem ook nog invullen). Het is beantwoord, en schuift dus niet meer door, zodra je er daarna iets over hebt gezegd: afgevinkt, overgeslagen
+ * of opgegeven op een dag tussen die gemiste dag en vandaag. Een dag die je zelf opgaf ("ga ik niet doen") schuift nooit door.
+ */
+function carriedUnit({ units, checkIns, today }) {
+  const missed = units.filter((u) => u.kind === 'day' && u.status === 'missed' && u.end < today).at(-1);
+  if (!missed || missed.end < addDays(today, -BACKFILL_DAYS)) return null;
+  if (checkIns.some((c) => c.date >= missed.end && c.date < today)) return null; // `>=`: ook de gemiste dag zelf, als daar 'wont' stond
+  return missed;
 }

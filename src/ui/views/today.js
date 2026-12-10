@@ -28,9 +28,7 @@ import { openSkipDaySheet } from '../components/skip-day-sheet.js';
 import { dayReflectionCard } from '../components/day-reflection.js';
 import { makeDraggable } from '../daypart-drag.js';
 import { noteRated } from '../components/automaticity.js';
-import { buildAttention, forToday } from '../../app/attention.js';
-import { attentionCard, openReasonSheet, reasonLabel } from '../components/attention.js';
-import { wontSpan } from '../../domain/attention.js';
+import { openReasonSheet, reasonLabel } from '../components/attention.js';
 import { MONTH_REVIEW_CLOSING_TIME, monthTasks, reviewNudges, WEEK_REVIEW_CLOSING_TIME } from '../../domain/reviews.js';
 import { firstUseDate } from '../../app/reviews.js';
 import { dismissReviewNudges, reviewNudgeDismissed } from '../review-nudge-state.js';
@@ -90,17 +88,16 @@ export function todayView({ query }) {
       return {
         view: buildDayView({ snapshot, date, today: state.today, agenda: agenda.itemsFor(date) }),
         week: buildWeekStrip({ snapshot, date, today: state.today }),
-        attention: date === state.today ? forToday(buildAttention({ snapshot, today: state.today })) : [],
         toPlan: countToPlan(snapshot, state.today, date), // hoeveel flexibele taken nog dagen nodig hebben (op de knop Plan je week)
         monthTasks: date === state.today ? monthTasks({ reviews: snapshot.reviews, today: state.today }) : [], // de eenmalige taak uit de maandreview
         reviewNotes: date === state.today ? reviewNudges({ reviews: snapshot.reviews, now: wallClockNow(), firstUse: firstUseDate(snapshot) }).filter((nudge) => !reviewNudgeDismissed(nudge)) : [], // een review die open staat
       };
     },
-    render: ({ view, week, attention, toPlan, monthTasks: tasks, reviewNotes }) => renderDay(view, week, attention, toPlan, tasks, reviewNotes),
+    render: ({ view, week, toPlan, monthTasks: tasks, reviewNotes }) => renderDay(view, week, toPlan, tasks, reviewNotes),
   });
 }
 
-function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = []) {
+function renderDay(view, week, toPlan = 0, tasks = [], reviewNotes = []) {
   const { today } = state;
   const { repo } = state;
   const { date } = view;
@@ -151,7 +148,8 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
         onClick: () => perform(() => log(habit.id, 'skipped', note()), nl.today.toasts.skipped(habit.name)),
       });
       // een taak die je al deels of helemaal hebt gedaan geef je niet op; een opgegeven taak kun je hier wel aanpassen
-      if (['open', 'skipped', 'wont'].includes(entryState(entry))) {
+      // niet bij een doorgeschoven taak van een dag waarop hij niet gepland stond: er is vandaag niets om op te geven (Overslaan haalt hem wel weg)
+      if (!entry.carriedOnly && ['open', 'skipped', 'wont'].includes(entryState(entry))) {
         actions.push({
           label: entry.loggedToday === 'wont' ? nl.today.actions.wontEdit : nl.today.actions.wont,
           onClick: () => wontSheet({ habit, span: entry.unit.span, current: entry.wontToday ?? null }),
@@ -233,10 +231,6 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
     });
   }
 
-  function why(item) {
-    openReasonSheet({ habit: item.habit, current: item.reason, onSave: ({ reason, note }) => saveReason(item.habit.id, reason, note) });
-  }
-
   // een taak met een vaste dag in de maand die te laat is: reden kiezen, en eventueel meteen alsnog afvinken of overslaan
   function late(entry) {
     const { habit } = entry;
@@ -276,7 +270,7 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
     });
   }
 
-  const cardOptions = { canLog: view.canLog, onToggle: toggle, onMore: more, onAdjust: adjust, onRate: rate, onCues: rateHelped, onLate: late };
+  const cardOptions = { canLog: view.canLog, today, onToggle: toggle, onMore: more, onAdjust: adjust, onRate: rate, onCues: rateHelped, onLate: late };
 
   const tally = (entries) => {
     const counted = entries.filter((e) => !isSetAside(e));
@@ -394,7 +388,8 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
     : null;
   const dayActions = appointmentAdd || skipAdd ? h('div', { class: 'day-actions' }, appointmentAdd, skipAdd) : null;
 
-  // De stapel: wat dreigt te falen staat bovenaan en altijd in beeld; de rest toont hoogstens POOL_VISIBLE kaarten en de overige zitten ingeklapt.
+  // De stapel: één rustige lijst, wat het krapst is staat bovenaan (de volgorde in day-view.js); hoogstens POOL_VISIBLE kaarten in beeld en de overige zitten ingeklapt.
+  // Geen kop "dreigt te falen" en geen waarschuwingen: hoe het ervoor staat zie je in Voortgang.
   // Elke kaart is één regel met één knop; "een andere dag" en "al gedaan" zitten achter ⋯.
   function poolMore(entry) {
     const { habit } = entry;
@@ -408,12 +403,10 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
   const poolList = (entries) => h('ul', { class: 'card-list' }, ...entries.map((entry) => poolCard(entry, poolOptions)));
   // Een taak die al genoeg dagen heeft (covered) staat hier niet meer: dat is alleen ruis. Aanpassen kan alleen via Plan je week.
   const openPool = view.pool.filter((e) => !e.covered);
-  const urgentPool = openPool.filter((e) => e.urgent);
-  const restPool = openPool.filter((e) => !e.urgent);
-  const restShown = restPool.slice(0, Math.max(0, POOL_VISIBLE - urgentPool.length));
-  const restHidden = restPool.slice(restShown.length);
+  const poolShown = openPool.slice(0, POOL_VISIBLE);
+  const poolHidden = openPool.slice(POOL_VISIBLE);
   // niets meer in te plannen: alles heeft zijn aandacht gehad (ingepland, gedaan of bewust niet deze week)
-  const allPlanned = view.canPlan && toPlan === 0 && !(view.poolSkippedLast > 0) && openPool.every((e) => e.satisfied);
+  const allPlanned = view.canPlan && toPlan === 0 && openPool.every((e) => e.satisfied);
 
   // de kop blijft ook staan als de stapel leeg is doordat taken "Niet in deze week" kregen: zo blijft Plan je week bereikbaar om er toch een in te plannen
   const poolSection = openPool.length > 0 || view.poolSkipped > 0 || (view.canPlan && view.pool.length > 0)
@@ -423,8 +416,6 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
         view.canPlan && toPlan === 0 ? planWeekButton({ date }) : h('span', { class: 'kicker' }, poolPeriod)),
       allPlanned ? null : h('p', { class: 'section__hint' }, nl.today.pool.hint),
       view.canPlan && toPlan > 0 ? planWeekPrompt({ toPlan, date }) : null,
-      // taken die je deze week hebt overgeslagen terwijl dit de laatste kans van de maand is: dat blijft zichtbaar, want ze staan niet meer in de stapel
-      view.canPlan && view.poolSkippedLast > 0 ? h('p', { class: 'pool__warn', role: 'status' }, nl.today.pool.skippedLast(view.poolSkippedLast)) : null,
       allPlanned
         ? h('div', { class: 'pool__all-planned', role: 'status' },
           h('span', { class: 'pool__all-planned-icon', 'aria-hidden': 'true' }, uiIcon('ui-all-planned')),
@@ -432,27 +423,10 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
             h('strong', { class: 'pool__all-planned-title' }, nl.today.pool.allPlanned),
             h('span', { class: 'pool__all-planned-hint' }, nl.today.pool.allPlannedHint)))
         : null,
-      urgentPool.length > 0
-        ? h('div', { class: 'pool__group' }, h('h3', { class: 'pool__group-title pool__group-title--urgent' }, nl.today.pool.urgentTitle), poolList(urgentPool))
-        : null,
-      restShown.length > 0
-        ? h('div', { class: 'pool__group' }, urgentPool.length > 0 ? h('h3', { class: 'pool__group-title' }, nl.today.pool.restTitle) : null, poolList(restShown))
-        : null,
-      restHidden.length > 0
-        ? h('details', { class: 'pool__more' }, h('summary', { class: 'pool__more-summary' }, nl.today.pool.showMore(restHidden.length)), poolList(restHidden))
+      poolShown.length > 0 ? h('div', { class: 'pool__group' }, poolList(poolShown)) : null,
+      poolHidden.length > 0
+        ? h('details', { class: 'pool__more' }, h('summary', { class: 'pool__more-summary' }, nl.today.pool.showMore(poolHidden.length)), poolList(poolHidden))
         : null)
-    : null;
-
-  const attentionSection = attention.length > 0
-    ? h('section', { class: 'section', 'aria-labelledby': 'attention-title' },
-      h('div', { class: 'section-head' }, h('h2', { id: 'attention-title', class: 'section__title' }, nl.attention.title)),
-      h('p', { class: 'section__hint' }, nl.attention.hint),
-      h('ul', { class: 'card-list' }, ...attention.map((item) => attentionCard(item, {
-        today,
-        onWhy: why,
-        onTick: view.canLog ? (i) => perform(() => log(i.habit.id, 'done'), nl.today.toasts.done(i.habit.name)) : null,
-        onWont: view.canLog ? (i) => wontSheet({ habit: i.habit, span: wontSpan(i.habit, today) }) : null,
-      }))))
     : null;
 
   // De eenmalige taak uit de review van vorige maand: een eigen kaart, los van de habits (telt niet mee in punten, reeksen of voortgang)
@@ -550,7 +524,7 @@ function renderDay(view, week, attention, toPlan = 0, tasks = [], reviewNotes = 
     monthTaskSection || reviewNote ? h('div', { class: 'today__notes' }, monthTaskSection, reviewNote) : null,
     view.groups.length === 0 && view.pool.length === 0 && !view.skipDay ? todayEmpty(view) : null,
     h('div', { class: 'today__columns page__panes' },
-      h('div', { class: 'today__main page__pane' }, firstTip, attentionSection, ...groupSections, dayActions, reflection),
+      h('div', { class: 'today__main page__pane' }, firstTip, ...groupSections, dayActions, reflection),
       side.length > 0 ? h('div', { class: 'today__side page__pane' }, ...side) : null));
 }
 

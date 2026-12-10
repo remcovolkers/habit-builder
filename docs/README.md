@@ -27,6 +27,7 @@ Per functie: het probleem, wat er is gebouwd, de besluiten (met reden) en wat no
 | [WONT-DO.md](WONT-DO.md) | "Ga ik niet doen": een taak opgeven met reden en plan |
 | [DAG-OVERSLAAN.md](DAG-OVERSLAAN.md) | een of meer dagen overslaan met een reden |
 | [LOSSE-AFSPRAKEN.md](LOSSE-AFSPRAKEN.md) | eenmalige herinneringen op Vandaag |
+| [DOORSCHUIVEN.md](DOORSCHUIVEN.md) | een gemiste vaste-dagtaak staat de volgende dag gewoon op Vandaag, zonder dubbelen |
 | [AGENDA.md](AGENDA.md) | afspraken uit je agenda op Vandaag (Google-adres en agenda van de telefoon) |
 | [DAGDEEL-EN-DAGREFLECTIE.md](DAGDEEL-EN-DAGREFLECTIE.md) | een taak naar een ander dagdeel slepen en "Hoe ging je dag?" |
 | [FEEDBACK.md](FEEDBACK.md) | de feedbackhub: feedback geven en lezen |

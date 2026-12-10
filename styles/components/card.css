@@ -392,19 +392,6 @@
   margin-top: var(--space-4);
 }
 
-.pool__group-title {
-  margin: 0 0 var(--space-2);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-kicker);
-  text-transform: uppercase;
-  color: var(--color-text-muted);
-}
-
-.pool__group-title--urgent {
-  color: var(--color-warning);
-}
-
 .pool__more-summary {
   display: flex;
   align-items: center;
@@ -424,12 +411,6 @@
   display: flex;
   justify-content: center;
   gap: var(--space-2);
-}
-
-.pool-card[data-state='risk'] {
-  border-style: solid;
-  border-color: rgb(var(--warning-rgb) / 0.55);
-  background: linear-gradient(180deg, var(--color-warning-12), rgb(var(--surface-rgb) / 0.7));
 }
 
 /* alles al ingepland: een rustige kaart met een doorgetrokken rand, zonder de plusknop */
@@ -465,10 +446,6 @@
   background: var(--color-accent);
   border-color: var(--color-accent);
   box-shadow: 0 0 6px var(--color-accent-50);
-}
-
-.pool-card[data-state='risk'] .dots i {
-  border-color: var(--color-warning);
 }
 
 .badge {

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildDayView } from '../../src/app/day-view.js';
 import { buildHabitDetail } from '../../src/app/habit-detail.js';
-import { buildPeriodOverview, buildWeekStrip, levelFor } from '../../src/app/overview.js';
+import { buildDayDetail, buildPeriodOverview, buildWeekStrip, levelFor } from '../../src/app/overview.js';
 import { byOrder, moveHabit } from '../../src/app/ordering.js';
 import { logCheckIn } from '../../src/app/actions.js';
 import { NOTE_MAX_LENGTH } from '../../src/domain/constants.js';
@@ -149,7 +149,22 @@ test('weekstrook: markeert vandaag en de gekozen dag, en welke dagen je kunt ope
 
 test('weekstrook: een dag zonder planning heet "empty"', () => {
   const strip = buildWeekStrip({ snapshot: snapshot({ habits: [habit('x', { schedules: [{ effectiveFrom: '2026-10-01', schedule: { type: 'weekdays', weekdays: [0] } }] })] }), date: TODAY, today: TODAY });
-  assert.deepEqual(strip.map((d) => d.state), ['none', 'empty', 'empty', 'empty', 'empty', 'empty', 'empty']);
+  // maandag is gemist en schuift door naar vandaag (donderdag): de strook hoort bij de lijst van vandaag. Andere dagen blijven leeg.
+  assert.deepEqual(strip.map((d) => d.state), ['none', 'empty', 'empty', 'open', 'empty', 'empty', 'empty']);
+});
+
+// --- doorschuiven (domain/today.js): de lijst van vandaag wordt langer, Voortgang houdt het gat op zijn eigen dag ---
+
+test('doorschuiven: een gemiste maandag staat donderdag op Vandaag, maar niet in het overzicht van Voortgang', () => {
+  const monday = habit('x', { schedules: [{ effectiveFrom: '2026-10-01', schedule: { type: 'weekdays', weekdays: [0] } }] });
+  const snap = snapshot({ habits: [monday] });
+  const view = buildDayView({ snapshot: snap, date: TODAY, today: TODAY });
+  assert.deepEqual([view.groups.flatMap((g) => g.entries).map((e) => e.carriedFrom), view.progress], [['2026-10-12'], { done: 0, total: 1 }]);
+
+  const overview = buildPeriodOverview({ snapshot: snap, today: TODAY, period: 'week', anchor: TODAY });
+  assert.deepEqual(overview.days.filter((d) => d.inPeriod).map((d) => [d.state, d.total]), [['none', 1], ['empty', 0], ['empty', 0], ['empty', 0], ['empty', 0], ['empty', 0], ['empty', 0]]);
+  assert.deepEqual(overview.totals, { done: 0, total: 1, percent: 0 }, 'het gat telt op maandag, niet nog een keer op vandaag');
+  assert.deepEqual(buildDayDetail({ snapshot: snap, date: TODAY, today: TODAY }).items, []);
 });
 
 // --- week- en maandoverzicht (F21) ----------------------------------------------------------------

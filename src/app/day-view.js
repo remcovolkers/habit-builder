@@ -53,16 +53,18 @@ export function prepareSnapshot(snapshot, from = null) {
  * snapshot: { habits, checkIns, pauses, dayPlans, appointments? }
  * date: de dag die getoond wordt; today: de echte "vandaag" (met dagwissel).
  * agenda (optioneel): de afspraken uit je agenda voor deze dag, met een dagdeel (domain/agenda.js). Alleen om te lezen; ze tellen nergens mee.
+ * carry (standaard aan): wat je gisteren of eerder miste schuift door naar de echte vandaag (zie domain/today.js). De overzichten in Voortgang zetten het uit:
+ * een gat hoort daar op zijn eigen dag te blijven staan en vandaag niet langer te maken.
  *
  * mode: 'past' | 'today' | 'future'
  * canLog:  afvinken mag (vandaag en tot 14 dagen terug)
  * canPlan: stapel-items mogen aan deze dag worden toegevoegd (vandaag en later)
  */
-export function buildDayView({ snapshot, date, today, prepared = null, agenda = [] }) {
+export function buildDayView({ snapshot, date, today, prepared = null, agenda = [], carry = true }) {
   const { habits, dayPlans } = snapshot;
   const { habitById, bundles } = prepared ?? prepareSnapshot(snapshot);
 
-  const day = buildToday({ bundles, dayPlans, today: date, now: today });
+  const day = buildToday({ bundles, dayPlans, today: date, now: today, carry });
   const attach = (entry) => ({ ...entry, habit: habitById.get(entry.habitId) });
 
   // Een zeldzame taak (pace.js) vraagt na het afvinken hoe automatisch het ging: één cijfer per week waarin hij is gedaan.

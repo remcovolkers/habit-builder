@@ -201,6 +201,8 @@ export const nl = {
       label: 'Deze week',
       day: (weekday, number, day) => `${weekday} ${number}: ${day.state === 'empty' ? 'niets gepland' : day.state === 'future' ? `${day.total} gepland` : `${day.done} van ${day.total} gedaan`}`,
     },
+    // een vaste-dagtaak die je miste staat er rustig bij, zonder waarschuwing; het gat blijft in Voortgang staan
+    carried: { from: (label) => `Van ${label}` },
     recovery: {
       badge: 'Herstelmoment',
       text: 'Je vorige keer is gemist. Pak het nu weer op, ook met een klein begin.',
@@ -221,7 +223,6 @@ export const nl = {
       hint: 'Taken zonder vaste dag. Neem er een mee in je dag.',
       allPlanned: 'Alles ingepland, goed gedaan!',
       allPlannedHint: 'Je week staat. Iets verschuiven kan via Plan je week.',
-      skippedLast: (n) => `Laatste kans van de maand: ${n === 1 ? 'een overgeslagen taak haal' : `${n} overgeslagen taken haal`} je zo niet meer. Inplannen kan nog via Plan je week.`,
       // een taak die al op een andere dag is ingepland: wanneer, in plaats van "＋ Vandaag"
       plannedOn: (list) => `Ingepland op ${list}`,
       firstPlanned: (label) => `Eerste keer ingepland op ${label}`,
@@ -229,10 +230,9 @@ export const nl = {
       wont: { week: 'Ga ik niet doen deze week', month: 'Ga ik niet doen deze maand' },
       thisWeek: 'Deze week',
       thisPeriod: 'Week en maand',
+      urgentTitle: 'Dreigt te falen', // niet meer op Vandaag; wel in Plan je week en op Habits
       takeToday: 'Neem mee vandaag',
       takeShort: 'Vandaag',
-      urgentTitle: 'Dreigt te falen',
-      restTitle: 'Verder deze week',
       showMore: (n) => `Nog ${n} ${n === 1 ? 'taak' : 'taken'} tonen`,
       showLess: 'Minder tonen',
       takeDay: (label) => `Neem mee naar ${label}`,
@@ -240,7 +240,6 @@ export const nl = {
       chooseDay: 'Kies een dag',
       alreadyDone: 'Al gedaan',
       satisfied: 'Klaar',
-      atRisk: 'Risico',
       daysLeft: (n) => `nog ${n} ${plural(n, 'dag', 'dagen')}`,
       lastChance: 'laatste kans',
       pickDay: (name) => `Op welke dag wil je "${name}" doen?`,
