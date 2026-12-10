@@ -457,9 +457,9 @@ async function main() {
       return { asked: !!a, buttons: b.length, minW: Math.min(...b.map((r) => r.width)), minH: Math.min(...b.map((r) => r.height)), inside: a ? a.scrollWidth <= a.clientWidth : false, overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
     check(`${label}: vraag om het cijfer met vijf zinnen om uit te kiezen, ≥ 44px, past in de kaart`, ask.asked && ask.buttons === 5 && ask.minW >= 44 && ask.minH >= 44 && ask.inside, JSON.stringify(ask));
     if (ask.overflow > 0) console.log(`INFO ${label}: de pagina is ${ask.overflow}px breder dan het scherm (bekend, zie docs/SCROLLEN.md)`);
-    const quiet = await ev(`(() => { const c = document.querySelector('.attention-card'); const b = [...(c?.querySelectorAll('button') ?? [])].map((x) => x.getBoundingClientRect());
-      return { shown: !!c, buttons: b.length, minH: Math.min(...b.map((r) => r.height)), inside: c ? c.scrollWidth <= c.clientWidth : false, overflow: document.documentElement.scrollWidth - innerWidth, text: c?.querySelector('.attention-card__text')?.textContent }; })()`);
-    check(`${label}: "Even kijken" met de stille taak, knoppen ≥ 44px, past in de kaart`, quiet.shown && quiet.buttons === 3 && quiet.minH >= 44 && quiet.inside, JSON.stringify(quiet));
+    // "Even kijken" staat niet meer op Vandaag (docs/DOORSCHUIVEN.md): het staat in de terugblik van de week in Voortgang
+    const quiet = await ev(`({ cards: document.querySelectorAll('.attention-card').length, title: !!document.querySelector('#attention-title'), overflow: document.documentElement.scrollWidth - innerWidth })`);
+    check(`${label}: geen "Even kijken" op Vandaag (de stille taak staat in de terugblik van Voortgang)`, quiet.cards === 0 && !quiet.title, JSON.stringify(quiet));
     if (rare.late) {
       const late = await ev(`(() => { const l = document.querySelector('.habit-card__late'); const b = l?.querySelector('button')?.getBoundingClientRect(); return { shown: !!l, h: b?.height, inside: l ? l.scrollWidth <= l.clientWidth : false, overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
       check(`${label}: "te laat" met knop ≥ 44px, past in de kaart`, late.shown && late.h >= 44 && late.inside, JSON.stringify(late));
@@ -550,22 +550,28 @@ async function main() {
     const skipped = await ev(`(async () => { const { state } = await import('/src/ui/state.js'); const habit = (await state.repo.listHabits()).find((x) => x.name === 'Rekening betalen'); const c = await state.repo.getCheckIn(habit.id, state.today); const r = await state.repo.listReasons(habit.id); return { status: c?.status, note: c?.note, reason: r[0]?.reason, late: !!document.querySelector('.habit-card__late') }; })()`);
     check('overslaan met een reden legt de keuze en de toelichting vast en haalt de "te laat"-melding weg', skipped.status === 'skipped' && skipped.note === 'Geen tijd' && skipped.reason === 'no_time' && !skipped.late, JSON.stringify(skipped));
   }
-  // de stille taak: een reden geven haalt hem uit "Even kijken" en zet hem in de terugblik van de week
-  const bedCard = `[...document.querySelectorAll('.today__main .attention-card')].find((c) => c.textContent.includes('Bed opmaken'))`;
+  // de stille taak: een reden geven in de terugblik van de week zet hem als beantwoord neer (en hij staat niet op Vandaag)
+  const bedCard = `[...document.querySelectorAll('.review__lookback .attention-card')].find((c) => c.textContent.includes('Bed opmaken'))`;
+  await nav('stats');
+  await sleep(500);
   await ev(`${bedCard}.querySelector('[data-focus-key^="why:"]').click()`);
   await sleep(400);
   await ev(`(() => { document.querySelector('.choices--reasons input[value="forgot"]').click(); [...document.querySelectorAll('.dialog__actions .button')].find((x) => x.textContent === 'Reden opslaan').click(); })()`);
   await sleep(700);
-  const answered = await ev(`({ bed: !!(${bedCard}), others: document.querySelectorAll('.today__main .attention-card').length })`);
-  check('na een reden staat de stille taak niet meer in "Even kijken" (de andere, nog onbeantwoorde taken wel)', !answered.bed && answered.others > 0, JSON.stringify(answered));
+  const answered = await ev(`(() => { const bed = ${bedCard}; return { answered: !!bed && bed.dataset.state === 'satisfied' && /Reden: Vergeten/.test(bed.textContent), others: [...document.querySelectorAll('.review__lookback .attention-card')].filter((c) => c.dataset.state === 'open').length }; })()`);
+  check('na een reden staat de stille taak in de terugblik als beantwoord (met de reden); de andere, nog onbeantwoorde taken blijven open staan', answered.answered && answered.others > 0, JSON.stringify(answered));
+  await nav('today');
+  await sleep(500);
+  const todayQuiet = await ev(`document.querySelectorAll('.today__main .attention-card').length`);
+  check('Vandaag toont geen aandachtskaarten, ook niet voor taken waar nog niet op is gereageerd', todayQuiet === 0, String(todayQuiet));
   for (const [size, w, h, zoom] of sizes) {
     await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 2, mobile: true });
     await nav('stats');
     await ev(`document.documentElement.style.fontSize = '${zoom}%'`);
     await sleep(400);
     const lookback = await ev(`(() => { const l = document.querySelector('.review__lookback'); const cards = [...(l?.querySelectorAll('.attention-card') ?? [])];
-      return { shown: !!l, cards: cards.length, answered: cards.filter((c) => /Bed opmaken/.test(c.textContent) && /Reden: Vergeten/.test(c.textContent)).length, inside: cards.every((c) => c.scrollWidth <= c.clientWidth), bad: cards.filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent.slice(0, 30) + ' ' + c.scrollWidth + '>' + c.clientWidth + ' ' + [...c.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ':' + e.scrollWidth + '>' + e.clientWidth).join(',')), overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
-    check(`terugblik in de review · ${size}: taken die aandacht vragen, de beantwoorde met reden, past op het scherm`, lookback.shown && lookback.cards >= 1 && lookback.answered === 1 && lookback.inside && lookback.overflow <= 0, JSON.stringify(lookback));
+      return { shown: !!l, cards: cards.length, answered: cards.filter((c) => /Bed opmaken/.test(c.textContent) && /Reden: Vergeten/.test(c.textContent)).length, inside: cards.every((c) => c.scrollWidth <= c.clientWidth), minH: Math.min(...cards.flatMap((c) => [...c.querySelectorAll('button')]).map((b) => b.getBoundingClientRect().height)), bad: cards.filter((c) => c.scrollWidth > c.clientWidth).map((c) => c.textContent.slice(0, 30) + ' ' + c.scrollWidth + '>' + c.clientWidth + ' ' + [...c.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ':' + e.scrollWidth + '>' + e.clientWidth).join(',')), overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
+    check(`terugblik in de review · ${size}: taken die aandacht vragen, de beantwoorde met reden, knoppen ≥ 44px, past op het scherm`, lookback.shown && lookback.cards >= 1 && lookback.answered === 1 && lookback.inside && lookback.minH >= 44 && lookback.overflow <= 0, JSON.stringify(lookback));
   }
   await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
   await sleep(300);
@@ -784,7 +790,7 @@ async function main() {
   const stand = () => ev(`(() => { const side = document.querySelector('.sidebar').getBoundingClientRect(); return { pane: Math.round((document.querySelector('.page__pane, .page__scroll') ?? document.querySelector('.app__main')).scrollTop), left: Math.round(document.querySelector('.app__main').getBoundingClientRect().left), sideTop: Math.round(side.top), sideBottom: Math.round(side.bottom), vh: innerHeight }; })()`);
   const same = (a, b) => a.pane === b.pane && a.left === b.left && a.sideTop === 0 && b.sideTop === 0 && b.sideBottom === b.vh;
   for (const [what, route, scrollSelector, open] of [
-    ['blad "Wat hield je tegen?" op Vandaag', 'today', '.today__main', `document.querySelector('.attention-card [data-focus-key^="why:"]').click()`],
+    ['blad bij een taak op Vandaag (drie puntjes)', 'today', '.today__main', `document.querySelector('.today__main .habit-card__more').click()`],
     ['iconenkiezer bij een habit bewerken', 'habits/new', '.page__scroll', `document.querySelector('#iconTrigger').click()`],
   ]) {
     await settle(route);
@@ -1014,7 +1020,7 @@ async function main() {
   // terug naar de beginstand voor de controles hierna
   await ev(`(() => { localStorage.removeItem('hb-nudge-dismissed'); localStorage.removeItem('hb-feedback-asked'); localStorage.removeItem('hb-feedback-sent'); localStorage.setItem('hb-first-run', String(Date.now())); })()`);
 
-  // De stapel (flexibele taken): compacte kaarten, wat dreigt te falen bovenaan, de rest ingeklapt; Habits met een werkbalk en een statusregel; en Plan je week.
+  // De stapel (flexibele taken): compacte kaarten in één rustige lijst (geen "dreigt te falen", geen risico-stijl), de rest ingeklapt; Habits met een werkbalk en een statusregel; en Plan je week.
   const flexIds = await ev(`(async () => { const { state, notifyChanged } = await import('/src/ui/state.js'); const ids = [];
     const base = { icon: '💧', color: 'c2', daypart: 'anytime', status: 'active', startDate: '2026-01-01', endDate: null, graduationDays: 66, maintenance: false, counter: null };
     const flex = (name, period, count, order) => state.repo.saveHabit({ ...base, name, sortOrder: 200 + order, schedules: [{ effectiveFrom: '2026-01-01', schedule: { type: 'times_per_period', period, count } }] });
@@ -1028,12 +1034,11 @@ async function main() {
   await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
   await sleep(500);
   const poolInfo = await ev(`(() => { const cards = [...document.querySelectorAll('.pool .pool-card--compact')]; const outside = cards.filter((c) => !c.closest('details'));
-    return { urgentTitle: !!document.querySelector('.pool__group-title--urgent'), shown: outside.length, hidden: document.querySelectorAll('.pool details .pool-card--compact').length, summary: document.querySelector('.pool__more-summary')?.textContent ?? '',
+    return { calm: document.querySelectorAll('.pool__group-title, .pool__warn, .pool [data-state="risk"], .pool .badge--risk').length === 0, shown: outside.length, hidden: document.querySelectorAll('.pool details .pool-card--compact').length, summary: document.querySelector('.pool__more-summary')?.textContent ?? '',
       maxHeight: Math.round(Math.max(...cards.map((c) => c.getBoundingClientRect().height))), planWeek: !!document.querySelector('#planWeek'), overflow: document.documentElement.scrollWidth - innerWidth }; })()`);
-  const mondayTheFirst = await ev(`new Date().getDay() === 1 && new Date().getDate() === 1`); // dan is er niets krap; en op de eerste van de maand kan "gisteren" niet in dezelfde maand
   const firstOfMonth = await ev(`new Date().getDate() === 1`);
-  check('Vandaag, de stapel: compacte kaarten (hoogstens 150 px, eerder ruim 230), wat dreigt te falen bovenaan, de rest ingeklapt met "Nog n taken tonen", en Plan je week',
-    (poolInfo.urgentTitle || mondayTheFirst) && poolInfo.maxHeight <= 150 && (firstOfMonth || (poolInfo.hidden >= 1 && /^Nog \d+ taken? tonen$/.test(poolInfo.summary))) && poolInfo.planWeek && poolInfo.overflow <= 0, JSON.stringify(poolInfo));
+  check('Vandaag, de stapel: compacte kaarten (hoogstens 150 px, eerder ruim 230) in één rustige lijst zonder "dreigt te falen" of risico, de rest ingeklapt met "Nog n taken tonen", en Plan je week',
+    poolInfo.calm && poolInfo.maxHeight <= 150 && (firstOfMonth || (poolInfo.hidden >= 1 && /^Nog \d+ taken? tonen$/.test(poolInfo.summary))) && poolInfo.planWeek && poolInfo.overflow <= 0, JSON.stringify(poolInfo));
   // de stapel op de kleinste schermen met grote tekst
   await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
   await ev(`document.documentElement.style.fontSize = '200%'`);
@@ -1144,8 +1149,8 @@ async function main() {
   const poolBefore = await (async () => { await nav('today'); await sleep(500); return ev(`document.querySelectorAll('.pool .pool-card').length`); })();
   const flexAll = await ev(`(async () => { const { state, notifyChanged } = await import('/src/ui/state.js'); const { setPlanSkip } = await import('/src/app/actions.js'); const ids = (await state.repo.listHabits()).filter((h) => h.schedules.some((s) => s.schedule.type === 'times_per_period')).map((h) => h.id); for (const id of ids) await setPlanSkip(state.repo, { habitId: id, skipped: true }, state.today); notifyChanged(); return ids; })()`);
   await sleep(600);
-  const poolSkipped = await ev(`(() => { const p = document.querySelector('.pool'); return { exists: !!p, cards: p?.querySelectorAll('.pool-card').length ?? 0, title: p?.querySelector('.section__title')?.textContent ?? null, text: p?.querySelector('.pool__all-planned-title')?.textContent ?? null, warn: p?.querySelector('.pool__warn')?.textContent ?? null, button: !!p?.querySelector('.section-head #planWeek'), overflow: document.documentElement.scrollWidth - innerWidth, left: [...(p?.querySelectorAll('.pool-card') ?? [])].map((c) => c.textContent.slice(0, 40)), prompt: p?.querySelector('.plan-prompt__text')?.textContent ?? null }; })()`);
-  check('Vandaag: met "Niet in deze week" verdwijnen de taken uit Oningepland; de kop, de knop Plan je week en "Alles ingepland" blijven staan', poolBefore > 0 && poolSkipped.exists && poolSkipped.cards === 0 && poolSkipped.title === 'Oningepland' && (/^Alles ingepland/.test(poolSkipped.text ?? '') || /^Laatste kans van de maand/.test(poolSkipped.warn ?? '')) && poolSkipped.button && poolSkipped.overflow <= 0, JSON.stringify({ poolBefore, poolSkipped }));
+  const poolSkipped = await ev(`(() => { const p = document.querySelector('.pool'); return { exists: !!p, cards: p?.querySelectorAll('.pool-card').length ?? 0, title: p?.querySelector('.section__title')?.textContent ?? null, text: p?.querySelector('.pool__all-planned-title')?.textContent ?? null, button: !!p?.querySelector('.section-head #planWeek'), overflow: document.documentElement.scrollWidth - innerWidth, left: [...(p?.querySelectorAll('.pool-card') ?? [])].map((c) => c.textContent.slice(0, 40)), prompt: p?.querySelector('.plan-prompt__text')?.textContent ?? null }; })()`);
+  check('Vandaag: met "Niet in deze week" verdwijnen de taken uit Oningepland; de kop, de knop Plan je week en "Alles ingepland" blijven staan', poolBefore > 0 && poolSkipped.exists && poolSkipped.cards === 0 && poolSkipped.title === 'Oningepland' && /^Alles ingepland/.test(poolSkipped.text ?? '') && poolSkipped.button && poolSkipped.overflow <= 0, JSON.stringify({ poolBefore, poolSkipped }));
   await ev(`(async () => { const { state, notifyChanged } = await import('/src/ui/state.js'); const { setPlanSkip } = await import('/src/app/actions.js'); for (const id of ${JSON.stringify(flexAll)}) await setPlanSkip(state.repo, { habitId: id, skipped: false }, state.today); notifyChanged(); })()`);
   // een blad met een invoerveld (de notitie bij de drie puntjes op Vandaag, de feedback): de focus gaat naar de titel, niet naar het veld, zodat op een telefoon het toetsenbord niet ongevraagd omhoog springt
   await nav('today');
@@ -1161,9 +1166,12 @@ async function main() {
   await ev(`(async () => { const { state, notifyChanged } = await import('/src/ui/state.js'); for (const id of ${JSON.stringify(flexIds)}) { await state.repo.deleteHabit(id); } for (const plan of await state.repo.listDayPlans?.() ?? []) { if (${JSON.stringify(flexIds)}.includes(plan.habitId)) await state.repo.clearDayPlan(plan.habitId, plan.date); } notifyChanged(); })()`);
 
   // "Anders": past geen van de redenen, dan is de toelichting de reden
-  await nav('today');
+  await nav('stats?review=week'); // eerdere controles lieten Voortgang op "Maand" staan; de terugblik staat bij de week
+  await sleep(500);
   await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
-  await ev(`document.querySelector('.attention-card [data-focus-key^="why:"]').click()`);
+  const lookbackNow = await ev(`({ lookback: !!document.querySelector('.review__lookback'), cards: [...document.querySelectorAll('.review__lookback .attention-card')].map((c) => c.dataset.state + ':' + c.textContent.slice(0, 40)), text: document.querySelector('.review__lookback')?.textContent.slice(0, 200) ?? null, page: document.querySelector('.app__main')?.textContent.slice(0, 300) })`);
+  check('Voortgang: de terugblik toont een taak waar nog geen reden bij staat', lookbackNow.cards.some((c) => c.startsWith('open:')), JSON.stringify(lookbackNow));
+  await ev(`(document.querySelector('.review__lookback .attention-card[data-state="open"] [data-focus-key^="why:"]') ?? document.querySelector('.review__lookback .attention-card [data-focus-key^="why:"]')).click()`);
   await sleep(400);
   await ev(`document.querySelector('.choices--reasons input[value="other"]').click()`);
   await sleep(200);
