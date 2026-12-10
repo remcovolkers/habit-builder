@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reminders } from './helpers.js';
 
-const { isDue, composeMessage, localMoment, handleRequest, b64uEncode, GRACE_MINUTES } = reminders;
+const { isDue, composeMessage, localMoment, handleRequest, b64uEncode, GRACE_MINUTES, dueHabitReminders, composeHabitMessage, HABIT_GRACE_MINUTES } = reminders;
 
 const sub = (extra = {}) => ({ remind_time: '08:00', timezone: 'Europe/Amsterdam', last_notified_date: null, summary: {}, ...extra });
 // 2026-10-16 (CEST, UTC+2): 08:00 lokaal = 06:00 UTC
@@ -113,7 +113,7 @@ const ENV = {
   VAPID_SUBJECT: 'mailto:a@b.nl', VAPID_PUBLIC_KEY: '', VAPID_PRIVATE_KEY: '',
 };
 
-async function world({ subs, users = { 'token-a': 'user-a', 'token-b': 'user-b' }, pushStatus = {} }) {
+async function world({ subs, users = { 'token-a': 'user-a', 'token-b': 'user-b' }, pushStatus = {}, noHabitColumn = false }) {
   const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
   const env = {
     ...ENV,
@@ -136,6 +136,7 @@ async function world({ subs, users = { 'token-a': 'user-a', 'token-b': 'user-b' 
   }
   const pushes = [];
   const bodies = [];
+  const claims = []; // habit_reminder_claims: { subscription_id, claim }
   const fetchImpl = async (input, init = {}) => {
     const url = new URL(input);
     if (url.origin === 'https://push.example.org') {
@@ -150,10 +151,24 @@ async function world({ subs, users = { 'token-a': 'user-a', 'token-b': 'user-b' 
       const token = /^Bearer (.+)$/.exec(new Headers(init.headers).get('authorization'))?.[1];
       return users[token] ? Response.json({ id: users[token] }) : new Response('{}', { status: 401 });
     }
+    if (url.pathname === '/rest/v1/habit_reminder_claims') { // de claims van de meldingen van habits
+      if ((init.method ?? 'GET') === 'POST') {
+        const claim = JSON.parse(init.body);
+        if (claims.some((c) => c.subscription_id === claim.subscription_id && c.claim === claim.claim)) return Response.json([]); // al geclaimd: ignore-duplicates
+        claims.push(claim);
+        return Response.json([claim], { status: 201 });
+      }
+      assert.equal(init.method, 'DELETE');
+      const exact = url.searchParams.get('claim')?.startsWith('eq.') ? url.searchParams.get('claim').slice(3) : null;
+      const before = url.searchParams.get('claim')?.startsWith('lt.') ? url.searchParams.get('claim').slice(3) : null;
+      for (let i = claims.length - 1; i >= 0; i--) if ((exact !== null && claims[i].claim === exact) || (before !== null && claims[i].claim < before)) claims.splice(i, 1);
+      return new Response(null, { status: 204 });
+    }
     assert.equal(url.pathname, '/rest/v1/push_subscriptions');
     const method = init.method ?? 'GET';
     const id = url.searchParams.get('id')?.replace('eq.', '');
     const owner = url.searchParams.get('user_id')?.replace('eq.', '');
+    if (method === 'GET' && noHabitColumn && url.searchParams.get('select')?.includes('habit_reminders')) return new Response('{"message":"column push_subscriptions.habit_reminders does not exist"}', { status: 400 }); // de migratie ontbreekt nog
     if (method === 'GET') return Response.json(rows.filter((row) => !owner || row.user_id === owner));
     const row = rows.find((candidate) => candidate.id === id);
     if (method === 'DELETE') {
@@ -174,7 +189,7 @@ async function world({ subs, users = { 'token-a': 'user-a', 'token-b': 'user-b' 
   const call = (headers, body, method = 'POST', now = at(6, 5), extra = {}) =>
     handleRequest(new Request(`${SUPABASE}/functions/v1/send-reminders`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }),
       { env: (name) => env[name], fetchImpl, now, ...extra });
-  return { rows, pushes, call, env, receivers, bodies };
+  return { rows, pushes, call, env, receivers, bodies, claims };
 }
 
 const cron = { 'x-cron-secret': 'geheim' };
@@ -496,6 +511,128 @@ test('cron-antwoord: de inspectie laat zien of de extra meldingen aanstaan en wa
 test('test: met een soort stuurt hij de echte tekst van die melding, ook als er nu niets te melden is', async () => {
   const { call, pushes } = await world({ subs: [{}] });
   const result = await (await call({ authorization: 'Bearer token-a' }, { test: true, kind: 'review_closing' })).json();
+  assert.equal(result.sent, 1);
+  assert.deepEqual(pushes, [0]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// De meldingen van habits (docs/MELDINGEN-PER-HABIT.md)
+// ---------------------------------------------------------------------------------------------
+const koken = { k: 'habit-1.0', t: '18:00', n: 'Koken', x: 'Moet je nog vlees uit de vriezer halen voor morgen koken?' };
+const withHabits = (days, extra = {}) => ({ habit_reminders: { days }, summary: { days: {} }, remind_time: '04:00', last_notified_date: '2026-10-16', ...extra });
+
+test('dueHabitReminders: vanaf het moment tot een half uur daarna, op de lokale dag waaronder hij staat', () => {
+  const subscription = sub(withHabits({ '2026-10-16': [koken], '2026-10-17': [{ ...koken, k: 'habit-1.1' }] }));
+  assert.equal(HABIT_GRACE_MINUTES, 30);
+  assert.deepEqual(dueHabitReminders(subscription, local(16, 17, 59)), [], 'nog niet');
+  assert.deepEqual(dueHabitReminders(subscription, local(16, 18, 0)).map((d) => d.claim), ['2026-10-16|habit-1.0']);
+  assert.equal(dueHabitReminders(subscription, local(16, 18, 29)).length, 1);
+  assert.deepEqual(dueHabitReminders(subscription, local(16, 18, 30)), [], 'te laat: liever niets dan een melding een half uur later');
+  assert.deepEqual(dueHabitReminders(subscription, local(17, 18, 0)).map((d) => d.claim), ['2026-10-17|habit-1.1'], 'een andere dag, een andere melding');
+});
+
+test('dueHabitReminders: rommel in de lijst wordt overgeslagen en een kapotte tijdzone geeft niets', () => {
+  const messy = sub(withHabits({ '2026-10-16': [null, 7, { t: '18:00' }, { k: '', t: '18:00' }, { k: 'a', t: '25:00' }, { k: 'b', t: 1800 }, { k: 'c'.repeat(121), t: '18:00' }, { k: 'ok', t: '18:00' }] }));
+  assert.deepEqual(dueHabitReminders(messy, local(16, 18, 5)).map((d) => d.claim), ['2026-10-16|ok']);
+  assert.deepEqual(dueHabitReminders(sub(withHabits('niets')), local(16, 18, 5)), []);
+  assert.deepEqual(dueHabitReminders(sub({ habit_reminders: null }), local(16, 18, 5)), []);
+  assert.deepEqual(dueHabitReminders({ ...sub(withHabits({ '2026-10-16': [koken] })), timezone: 'Mars/Olympus' }, local(16, 18, 5)), []);
+});
+
+test('composeHabitMessage: de naam is de titel, jouw tekst de inhoud, leeg geeft een standaardtekst', () => {
+  const message = composeHabitMessage(koken);
+  assert.equal(message.title, 'Koken');
+  assert.equal(message.body, 'Moet je nog vlees uit de vriezer halen voor morgen koken?');
+  assert.equal(message.url, './#/today');
+  assert.equal(composeHabitMessage({ k: 'a', n: 'Koken' }).body, 'Het is tijd.');
+  assert.equal(composeHabitMessage({ k: 'a', n: '  ', x: '  ' }).title, 'Habit Builder');
+  assert.equal(composeHabitMessage({ k: 'a', n: 'Koken', x: '  twee   regels\n\nin één  ' }).body, 'twee regels in één', 'witruimte samengevouwen');
+});
+
+test('composeHabitMessage: rommel geeft geen crash en lange teksten worden bijgesneden', () => {
+  const message = composeHabitMessage({ k: 'a', n: 'N'.repeat(200), x: 'x'.repeat(500) });
+  assert.equal(message.title.length, 60);
+  assert.equal(message.body.length, 120);
+  assert.equal(composeHabitMessage({ k: 'a', n: 42, x: { x: 1 } }).body, 'Het is tijd.');
+});
+
+test('composeHabitMessage: elke melding een eigen onderwerp van hoogstens 32 tekens (Web Push), zodat ze elkaar niet vervangen', () => {
+  const tag = (k) => composeHabitMessage({ ...koken, k }).tag;
+  const uuid = '8f14e45f-ceea-4672-9a5e-0b4c3d2a1f90';
+  assert.ok(tag(`${uuid}.0`).length <= 32, tag(`${uuid}.0`));
+  assert.match(tag(`${uuid}.0`), /^[A-Za-z0-9_-]+$/);
+  assert.notEqual(tag(`${uuid}.0`), tag(`${uuid}.1`));
+  assert.equal(tag(`${uuid}.0`), tag(`${uuid}.0`));
+});
+
+test('cron: een melding van een habit komt op zijn moment, één keer, met de naam en jouw tekst', async () => {
+  const { call, pushes, claims } = await world({ subs: [withHabits({ '2026-10-16': [koken] })] });
+  assert.deepEqual((await (await call(cron, {}, 'POST', local(16, 17, 55))).json()).sent, 0, 'nog niet');
+  const sent = await (await call(cron, {}, 'POST', local(16, 18, 2))).json();
+  assert.deepEqual(sent.decisions.map((d) => [d.kind, d.outcome]), [['habit', 'verstuurd']]);
+  assert.deepEqual(pushes, [0]);
+  assert.deepEqual(claims.map((c) => c.claim), ['2026-10-16|habit-1.0']);
+  const again = await (await call(cron, {}, 'POST', local(16, 18, 7))).json();
+  assert.deepEqual([again.sent, again.decisions.map((d) => d.outcome)], [0, ['al_gemeld']], 'dezelfde melding gaat niet nog eens');
+  assert.deepEqual(pushes, [0]);
+});
+
+test('cron: twee runs tegelijk sturen een melding van een habit niet dubbel', async () => {
+  const { call, pushes } = await world({ subs: [withHabits({ '2026-10-16': [koken] })] });
+  await Promise.all([call(cron, {}, 'POST', local(16, 18, 2)), call(cron, {}, 'POST', local(16, 18, 2))]);
+  assert.deepEqual(pushes, [0]);
+});
+
+test('cron: meerdere meldingen van habits op dezelfde dag komen elk op hun eigen moment', async () => {
+  const days = { '2026-10-16': [koken, { k: 'habit-2.0', t: '18:00', n: 'Wassen' }, { k: 'habit-3.0', t: '20:00', n: 'Lezen' }] };
+  const { call, pushes } = await world({ subs: [withHabits(days)] });
+  await call(cron, {}, 'POST', local(16, 18, 1));
+  assert.deepEqual(pushes, [0, 0], 'twee om 18:00');
+  await call(cron, {}, 'POST', local(16, 20, 1));
+  assert.deepEqual(pushes, [0, 0, 0]);
+});
+
+test('cron: mislukt het versturen, dan gaat de claim terug en probeert de volgende ronde het opnieuw; een verlopen abonnement wordt opgeruimd', async () => {
+  const failing = await world({ subs: [withHabits({ '2026-10-16': [koken] })], pushStatus: { 0: 500 } });
+  const first = await (await failing.call(cron, {}, 'POST', local(16, 18, 1))).json();
+  assert.deepEqual([first.failed, failing.claims.length], [1, 0], 'vrijgegeven');
+  const gone = await world({ subs: [withHabits({ '2026-10-16': [koken] })], pushStatus: { 0: 410 } });
+  const result = await (await gone.call(cron, {}, 'POST', local(16, 18, 1))).json();
+  assert.deepEqual([result.removed, gone.rows.length], [1, 0]);
+});
+
+test('cron: een melding de dag ervoor staat onder de dag waarop hij komt, niet onder de dag van de taak', async () => {
+  // koken is woensdag 14 oktober: de voorbereiding staat onder dinsdag 13
+  const { call, pushes } = await world({ subs: [withHabits({ '2026-10-13': [{ ...koken, t: '18:00' }], '2026-10-14': [{ k: 'habit-1.1', t: '17:30', n: 'Koken' }] })] });
+  await call(cron, {}, 'POST', local(13, 18, 1));
+  assert.deepEqual(pushes, [0], 'dinsdag 18:00');
+  await call(cron, {}, 'POST', local(14, 17, 31));
+  assert.deepEqual(pushes, [0, 0], 'woensdag 17:30');
+});
+
+test('cron: oude claims worden opgeruimd, nieuwe blijven', async () => {
+  const { call, claims } = await world({ subs: [withHabits({ '2026-10-16': [koken] })] });
+  claims.push({ subscription_id: 's0', claim: '2026-10-01|oud' }, { subscription_id: 's0', claim: '2026-10-12|recent' });
+  await call(cron, {}, 'POST', local(16, 17, 0));
+  assert.deepEqual(claims.map((c) => c.claim), ['2026-10-12|recent']);
+});
+
+test('cron: ontbreekt de kolom nog (migratie 0013 niet gedraaid), dan werkt de ochtendmelding gewoon door', async () => {
+  const { call, pushes } = await world({ subs: [{}], noHabitColumn: true });
+  const result = await (await call(cron, {})).json();
+  assert.deepEqual([result.due, result.sent], [1, 1]);
+  assert.deepEqual(pushes, [0]);
+});
+
+test('cron-antwoord: de inspectie telt de meldingen van habits van vandaag en wat er nu aan de beurt is', async () => {
+  const { call } = await world({ subs: [withHabits({ '2026-10-16': [koken, { k: 'x', t: '20:00', n: 'Lezen' }] })] });
+  const body = await (await call(cron, {}, 'POST', local(16, 18, 0))).json();
+  assert.deepEqual([body.inspect[0].habit_reminders_today, body.inspect[0].habit_reminders_due], [2, 1]);
+});
+
+test('test: met kind "habit" gaat een voorbeeld met jouw tekst naar de apparaten van de aanroeper', async () => {
+  const { call, pushes } = await world({ subs: [{}, { user_id: 'user-b' }] });
+  const result = await (await call({ authorization: 'Bearer token-a' }, { test: true, kind: 'habit', title: 'Koken', text: 'Vlees uit de vriezer?' })).json();
   assert.equal(result.sent, 1);
   assert.deepEqual(pushes, [0]);
 });
