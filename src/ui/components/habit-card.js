@@ -5,6 +5,7 @@ import { icon } from '../svg.js';
 import { tapProps } from '../tap-to-check.js';
 import { nl } from '../../content/nl.js';
 import { growthStrip } from './growth-card.js';
+import { relativeDayLabel } from '../../app/format.js';
 
 export function entryState(entry) {
   // een habit met meerdere dagdelen: de kaart van een dagdeel is gedaan als dat dagdeel gedaan is, ook als de dag nog deels open staat
@@ -26,8 +27,9 @@ function checkFace(state) {
   return null;
 }
 
-function metaLine(entry) {
+function metaLine(entry, today) {
   const parts = [];
+  if (entry.carriedFrom && today) parts.push(nl.today.carried.from(relativeDayLabel(entry.carriedFrom, today).toLowerCase()));
   if (entry.kind === 'period') {
     parts.push(entry.span === 'week' ? nl.today.progressWeek(entry.count, entry.target) : nl.today.progressMonth(entry.count, entry.target));
   } else if (entry.kind === 'day_of_month') {
@@ -74,13 +76,13 @@ function counterControl(entry, { canLog, onAdjust }) {
  * Eén habit in de lijst van vandaag: icoon, naam, afvinkknop (of teller) en een menu voor meer acties. Tikken op de kaart zelf vinkt ook af (niet bij een teller:
  * daar is een tik op de kaart geen duidelijk antwoord, je gebruikt + en −).
  */
-export function habitCard(entry, { canLog, onToggle, onMore, onAdjust, onRate, onCues = () => {}, onLate }) {
+export function habitCard(entry, { canLog, today = null, onToggle, onMore, onAdjust, onRate, onCues = () => {}, onLate }) {
   const { habit } = entry;
   // dezelfde habit staat bij meerdere dagdelen op de pagina: de sleutel voor de focus (live.js) moet per kaart verschillen
   const key = (name) => `${name}:${habit.id}${entry.part ? `:${entry.part}` : ''}`;
   const partLabel = entry.part ? ` (${nl.dayparts[entry.part].toLowerCase()})` : '';
   const state = entryState(entry);
-  const meta = metaLine(entry);
+  const meta = metaLine(entry, today);
   const isCounter = Boolean(habit.counter);
   const tappable = canLog && !isCounter;
   return h('li', {

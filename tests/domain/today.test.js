@@ -137,3 +137,73 @@ test('buildHabitStats: nieuwe habit heeft nog geen consistentie en is niet ingeb
   assert.equal(s.lastDoneDate, null);
   assert.equal(s.phase.phase, 'starting');
 });
+
+// --- doorschuiven: een gemiste vaste-dagtaak staat ook op de volgende dagen, één keer, zonder dat het gat verdwijnt ---
+
+const MON_WED = { habit: habit(weekdaysSchedule([0, 2]), '2026-10-01', { id: 'M' }) }; // ma en wo (0 = maandag)
+const TUE = '2026-10-13'; // dinsdag
+const THU = '2026-10-15'; // donderdag
+
+test('doorschuiven: een gemiste maandag staat dinsdag op de lijst, met de dag waarvan hij komt', () => {
+  const day = buildToday({ bundles: [{ ...MON_WED, checkIns: checks(['2026-10-07']) }], today: TUE });
+  assert.deepEqual(ids(day.scheduled), ['M']);
+  assert.equal(day.scheduled[0].carriedOnly, true);
+  assert.equal(day.scheduled[0].carriedFrom, '2026-10-12');
+  assert.equal(day.scheduled[0].loggedToday, null);
+});
+
+test('doorschuiven: valt vandaag zelf ook op een geplande dag, dan is er één kaart en niets doorgeschoven', () => {
+  // wo 14 okt is geplant; ma 12 okt is gemist: de kaart van woensdag is de enige
+  const day = buildToday({ bundles: [MON_WED], today: '2026-10-14' });
+  assert.deepEqual(ids(day.scheduled), ['M']);
+  assert.equal(day.scheduled[0].carriedOnly, undefined);
+  assert.equal(day.scheduled[0].carriedFrom, undefined);
+});
+
+test('doorschuiven: één kaart per habit, ook bij meerdere gemiste dagen', () => {
+  // ma 5, wo 7 en ma 12 allemaal gemist
+  const day = buildToday({ bundles: [MON_WED], today: THU });
+  assert.deepEqual(ids(day.scheduled), ['M']);
+  assert.equal(day.scheduled[0].carriedFrom, '2026-10-14'); // de laatste gemiste dag
+});
+
+test('doorschuiven: afvinken op de doorgeschoven kaart houdt hem vandaag in beeld, morgen is hij weg', () => {
+  const bundle = { ...MON_WED, checkIns: checks(['2026-10-07'], [TUE]) };
+  const same = buildToday({ bundles: [bundle], today: TUE });
+  assert.equal(same.scheduled[0].doneToday, true);
+  assert.equal(same.scheduled[0].carriedFrom, '2026-10-12');
+  // woensdag is gewoon gepland (een eigen kaart, niet doorgeschoven); donderdag is er niets meer over van maandag
+  const wed = buildToday({ bundles: [bundle], today: '2026-10-14' });
+  assert.equal(wed.scheduled[0].carriedOnly, undefined);
+  const thu = buildToday({ bundles: [{ ...bundle, checkIns: checks(['2026-10-07'], [TUE], ['2026-10-14']) }], today: THU });
+  assert.deepEqual(thu.scheduled, []);
+});
+
+test('doorschuiven: overslaan of opgeven op een tussenliggende dag beantwoordt het, en een opgegeven dag schuift nooit door', () => {
+  const mondays = { habit: habit(weekdaysSchedule([0]), '2026-10-01', { id: 'M' }) };
+  assert.equal(buildToday({ bundles: [{ ...mondays, checkIns: checks(['2026-10-05']) }], today: THU }).scheduled[0].carriedFrom, '2026-10-12');
+  const skipped = buildToday({ bundles: [{ ...mondays, checkIns: checks(['2026-10-05'], [TUE, 'skipped']) }], today: THU });
+  assert.deepEqual(skipped.scheduled, []);
+  const gaveUp = buildToday({ bundles: [{ ...mondays, checkIns: checks(['2026-10-05'], ['2026-10-12', 'wont']) }], today: TUE });
+  assert.deepEqual(gaveUp.scheduled, []);
+});
+
+test('doorschuiven: niet verder terug dan je kunt invullen, en niet voor pauze of een dag die niet telt', () => {
+  const old = buildToday({ bundles: [{ habit: habit(weekdaysSchedule([0]), '2026-08-01', { id: 'M' }) }], today: '2026-10-20' }); // laatste ma was 19 okt: dat is recent
+  assert.equal(old.scheduled[0].carriedFrom, '2026-10-19');
+  const stale = buildToday({ bundles: [{ habit: habit(weekdaysSchedule([0]), '2026-08-01', { id: 'M', endDate: null }), checkIns: checks(['2026-10-19']) }], today: '2026-11-04' }); // vorige maandag (2 nov) gemist: 2 dagen
+  assert.equal(stale.scheduled[0]?.carriedFrom, '2026-11-02');
+  const paused = buildToday({ bundles: [{ ...MON_WED, checkIns: checks(['2026-10-07']), pauses: [{ from: '2026-10-12', to: '2026-10-13' }] }], today: TUE });
+  assert.deepEqual(paused.scheduled, []);
+});
+
+test('doorschuiven: alleen op de echte vandaag, en uit te zetten (Voortgang)', () => {
+  const bundles = [{ ...MON_WED, checkIns: checks(['2026-10-07']) }];
+  assert.deepEqual(ids(buildToday({ bundles, today: TUE, now: '2026-10-20' }).scheduled), []); // terugkijken: dan staat er alleen wat die dag gepland stond
+  assert.deepEqual(ids(buildToday({ bundles, today: TUE, carry: false }).scheduled), []);
+});
+
+test('doorschuiven: het gat blijft staan in de eenheden en dus in de voortgang', () => {
+  const stats = buildHabitStats({ habit: MON_WED.habit, checkIns: checks(['2026-10-07']), pauses: [], today: TUE });
+  assert.ok(stats.units.some((u) => u.start === '2026-10-12' && u.status === 'missed'));
+});

@@ -37,11 +37,11 @@ export function periodLabel(entry) {
 
 /**
  * Een flexibele habit in de stapel "Oningepland", compact: één regel met de voortgang en één knop. De rest (een andere dag, al gedaan) zit achter "⋯".
- * Wat dreigt te falen (entry.urgent, zie domain/tight.js) valt op: een andere rand en de hoofdknop.
+ * Rustig: ook wat krap wordt krijgt geen andere rand, hoofdknop of waarschuwing; het staat hooguit bovenaan.
  */
 export function poolCard(entry, { date, today, canPlan, canMore, onPlan, onMore }) {
   const { habit } = entry;
-  const state = entry.satisfied ? 'satisfied' : entry.covered ? 'planned' : entry.urgent ? 'risk' : 'open';
+  const state = entry.satisfied ? 'satisfied' : entry.covered ? 'planned' : 'open';
   const planned = plannedText(entry, today);
   const takeLabel = date === today ? nl.today.pool.takeToday : nl.today.pool.takeDay(relativeDayLabel(date, today));
 
@@ -52,8 +52,7 @@ export function poolCard(entry, { date, today, canPlan, canMore, onPlan, onMore 
       h('div', { class: 'pool-card__meta' },
         dots(entry.count, entry.target),
         h('span', { class: 'muted' }, periodLabel(entry)),
-        entry.satisfied ? h('span', { class: 'badge badge--ok' }, `✓ ${nl.today.pool.satisfied}`) : null,
-        entry.atRisk ? h('span', { class: 'badge badge--risk' }, nl.today.pool.atRisk) : null),
+        entry.satisfied ? h('span', { class: 'badge badge--ok' }, `✓ ${nl.today.pool.satisfied}`) : null),
       planned ? h('div', { class: 'pool-card__planned' }, planned) : null,
       entry.growth && !entry.growth.completed ? growthStrip(entry.growth, { inline: true }) : null), // een habit die uitbouwt: de trede en het ideaal
     entry.satisfied ? null : h('div', { class: 'pool-card__actions' },
@@ -61,7 +60,7 @@ export function poolCard(entry, { date, today, canPlan, canMore, onPlan, onMore 
       canPlan && !entry.covered
         ? h('button', {
           type: 'button',
-          class: `button button--small ${entry.urgent ? 'button--primary' : 'button--secondary'}`,
+          class: 'button button--small button--secondary',
           dataset: { focusKey: `take:${habit.id}` },
           'aria-label': `${takeLabel}: ${habit.name}`,
           onclick: () => onPlan(entry),

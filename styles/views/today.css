@@ -176,14 +176,6 @@
   color: var(--color-text-muted);
 }
 
-/* een taak overgeslagen in de laatste kans van de maand: een rustige waarschuwing onder de kop Oningepland */
-.pool__warn {
-  margin: 0 0 var(--space-3);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-warning);
-}
-
 /* losse afspraken (docs/LOSSE-AFSPRAKEN.md): een kaart als een habit, maar zonder icoon en met een accentrand, zodat je ziet dat het geen habit is */
 .appointment-card {
   grid-template-columns: minmax(0, 1fr) auto auto;

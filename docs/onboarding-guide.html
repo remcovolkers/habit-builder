@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--HEAD--><title>Habit Builder Onboarding</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Opzet: een kaart van de codebase. Vier rollen krijgen vier vaste kleuren die overal terugkomen:
+   blauw = wat je ziet, groen = hersenen, oranje = contact met buiten/opslag, grijs = gereedschap en verpakking. */
+:root {
+  --bg: #f3f5fa; --surface: #ffffff; --surface2: #eaeef6; --line: #d6dce9;
+  --ink: #111827; --ink2: #465067; --ink3: #66708a;
+  --blue: #2257d3; --green: #107548; --orange: #b85000; --grey: #566174;
+  --on-role: #ffffff; --accent: #111827; --on-accent: #ffffff; --focus: #2257d3;
+  --code-bg: #f6f8fc; --code-fg: #1b2333; --code-line: #dfe5f1; --code-n: #8590a6;
+  --tk-c: #6a768e; --tk-s: #0e7a50; --tk-k: #7a2fc4; --tk-f: #1a56c8; --tk-n: #b25400;
+  --hl: rgba(34, 87, 211, .09);
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --display: "Segoe UI Variable Display", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SF Mono", Consolas, Menlo, monospace;
+  --radius: 14px; --shadow: 0 1px 2px rgba(17, 24, 39, .06), 0 8px 24px rgba(17, 24, 39, .06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c1018; --surface: #151b27; --surface2: #1d2535; --line: #2b3548;
+    --ink: #eef2fa; --ink2: #b5bfd2; --ink3: #8d98ae;
+    --blue: #86adff; --green: #55d3a0; --orange: #ffa45f; --grey: #aab4c5;
+    --on-role: #0c1018; --accent: #eef2fa; --on-accent: #0c1018; --focus: #86adff;
+    --code-bg: #0a0e16; --code-fg: #e4e9f4; --code-line: #232c3e; --code-n: #66718a;
+    --tk-c: #7b87a0; --tk-s: #7ee0b5; --tk-k: #c9a2ff; --tk-f: #8db8ff; --tk-n: #ffb072;
+    --hl: rgba(134, 173, 255, .12);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c1018; --surface: #151b27; --surface2: #1d2535; --line: #2b3548;
+  --ink: #eef2fa; --ink2: #b5bfd2; --ink3: #8d98ae;
+  --blue: #86adff; --green: #55d3a0; --orange: #ffa45f; --grey: #aab4c5;
+  --on-role: #0c1018; --accent: #eef2fa; --on-accent: #0c1018; --focus: #86adff;
+  --code-bg: #0a0e16; --code-fg: #e4e9f4; --code-line: #232c3e; --code-n: #66718a;
+  --tk-c: #7b87a0; --tk-s: #7ee0b5; --tk-k: #c9a2ff; --tk-f: #8db8ff; --tk-n: #ffb072;
+  --hl: rgba(134, 173, 255, .12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 24px rgba(0, 0, 0, .35);
+  color-scheme: dark;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans);
+  padding-block: 0 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 40; }
+[hidden] { display: none !important; }
+h1, h2, h3, h4 { font-family: var(--display); line-height: 1.15; margin: 0; text-wrap: balance; letter-spacing: -.01em; }
+p { margin: 0; }
+a { color: inherit; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+code, .mono { font-family: var(--mono); }
+.wrap { max-width: 1180px; margin-inline: auto; }
+.ic { font-family: var(--mono); font-size: .88em; background: var(--surface2); border: 1px solid var(--line); border-radius: 6px; padding: .05em .4em; overflow-wrap: anywhere; }
+.term { border-bottom: 2px dotted var(--ink3); cursor: help; }
+.eyebrow { font: 700 .74rem/1 var(--sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink3); }
+.role-blue { --c: var(--blue); } .role-green { --c: var(--green); } .role-orange { --c: var(--orange); } .role-grey { --c: var(--grey); }
+.chip { display: inline-flex; align-items: center; gap: .45em; padding: .25em .7em .25em .55em; border-radius: 999px; font-size: .8rem; font-weight: 650; color: var(--c); background: color-mix(in srgb, var(--c) 13%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 35%, var(--surface)); white-space: nowrap; }
+.chip::before { content: ""; width: .6em; height: .6em; border-radius: 50%; background: var(--c); }
+
+/* bovenbalk */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 50; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); margin-inline: calc(-1 * max(16px, env(safe-area-inset-left, 0px))); padding-inline: max(16px, env(safe-area-inset-left, 0px)); }
+.top .wrap { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.brand { font: 800 1.05rem var(--display); text-decoration: none; display: flex; align-items: center; gap: 9px; white-space: nowrap; }
+.brand i { width: 26px; height: 26px; border-radius: 8px; background: conic-gradient(var(--blue), var(--green), var(--orange), var(--blue)); display: block; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; padding: 6px 2px; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { text-decoration: none; padding: 8px 13px; border-radius: 10px; font-weight: 650; font-size: .92rem; white-space: nowrap; color: var(--ink2); display: flex; gap: 8px; align-items: center; }
+.tab b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface2); font-size: .75rem; color: var(--ink2); }
+.tab:hover { background: var(--surface2); }
+.tab[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.tab[aria-current="page"] b { background: var(--on-accent); color: var(--accent); }
+.tab.seen b::after { content: ""; }
+.tab.seen:not([aria-current="page"]) b { background: color-mix(in srgb, var(--green) 20%, var(--surface)); color: var(--green); }
+.theme { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 7px 11px; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+
+/* algemene secties */
+.view { padding-top: 36px; }
+.mhead { display: grid; gap: 12px; max-width: 760px; margin-bottom: 28px; }
+.mhead h2 { font-size: clamp(1.9rem, 4.5vw, 2.7rem); }
+.mhead p { color: var(--ink2); font-size: 1.06rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 10px; padding: 9px 15px; font-weight: 650; display: inline-flex; gap: 8px; align-items: center; }
+.btn:hover:not(:disabled) { background: var(--surface2); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.12); }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.kbd { font: 600 .78rem var(--mono); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; padding: 1px 6px; background: var(--surface); }
+
+/* start */
+.hero { display: grid; gap: 22px; padding-block: 12px 8px; }
+.hero h1 { font-size: clamp(2.3rem, 7vw, 4.2rem); max-width: 14ch; letter-spacing: -.03em; }
+.hero .lede { font-size: 1.15rem; color: var(--ink2); max-width: 62ch; }
+.tags { display: flex; flex-wrap: wrap; gap: 8px; }
+.tag { font-size: .85rem; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); color: var(--ink2); }
+.herogrid { display: grid; gap: 28px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; margin-bottom: 40px; }
+.qs { padding: 18px; display: grid; gap: 12px; }
+.qs h3 { font-size: 1.1rem; }
+.cmd { display: flex; align-items: center; gap: 10px; background: var(--code-bg); border: 1px solid var(--code-line); border-radius: 10px; padding: 8px 8px 8px 14px; }
+.cmd code { flex: 1; min-width: 0; font-size: .9rem; overflow-wrap: anywhere; color: var(--code-fg); }
+.cmd small { display: block; color: var(--ink3); font-family: var(--sans); }
+.mini { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 10px; font-size: .78rem; font-weight: 650; white-space: nowrap; }
+.mini:hover { background: var(--surface2); }
+.modcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.mc { text-decoration: none; padding: 20px; display: grid; gap: 10px; align-content: start; transition: transform .15s, box-shadow .15s; position: relative; overflow: hidden; }
+.mc:hover { transform: translateY(-3px); }
+.mc::after { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--c); }
+.mc .num { font: 800 2.4rem/1 var(--display); color: var(--c); }
+.mc h3 { font-size: 1.25rem; }
+.mc p { color: var(--ink2); font-size: .95rem; }
+.mc .go { font-weight: 700; color: var(--c); font-size: .9rem; }
+.howto { margin-top: 36px; padding: 22px; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.howto h3 { grid-column: 1 / -1; font-size: 1.15rem; }
+.howto div { display: grid; gap: 4px; align-content: start; color: var(--ink2); font-size: .95rem; }
+.howto b { color: var(--ink); }
+
+/* module 1: diagram */
+.m1grid { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.story { padding: 20px 22px; margin-bottom: 22px; max-width: 760px; color: var(--ink2); }
+.story strong { color: var(--ink); }
+.dgtools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; padding: 8px 14px; font-weight: 650; font-size: .9rem; color: var(--ink2); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.dg { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "phone" "link" "cloud"; gap: 0; }
+.phone { grid-area: phone; border: 2px dashed var(--grey); border-radius: 22px; padding: 14px; background: color-mix(in srgb, var(--grey) 7%, var(--bg)); display: grid; gap: 10px; }
+.phonelabel { justify-self: start; border: 0; background: var(--grey); color: var(--on-role); border-radius: 999px; padding: 5px 13px; font-size: .8rem; font-weight: 700; display: inline-flex; gap: 7px; align-items: center; }
+.phonelabel[aria-pressed="true"] { outline: 3px solid var(--focus); outline-offset: 2px; }
+.dgrid { display: grid; grid-template-columns: minmax(0, 1fr) 128px; grid-template-areas: "zaal pass" "l1 pass" "keuken pass" "l2 pass" "kast pass" "l3 pass" "bez .";  column-gap: 12px; }
+.dgrid > .b-zaal { grid-area: zaal; } .dgrid > .b-pass { grid-area: pass; } .dgrid > .b-keuken { grid-area: keuken; }
+.dgrid > .b-kast { grid-area: kast; } .dgrid > .b-bezorger { grid-area: bez; }
+.dgrid > .l1 { grid-area: l1; } .dgrid > .l2 { grid-area: l2; } .dgrid > .l3 { grid-area: l3; }
+.blk { text-align: left; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 12px 14px; border: 2px solid color-mix(in srgb, var(--c) 40%, var(--surface)); border-left: 7px solid var(--c); border-radius: 14px; background: color-mix(in srgb, var(--c) 9%, var(--surface)); transition: transform .12s, box-shadow .12s, border-color .12s; }
+.blk:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.blk[aria-pressed="true"] { border-color: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 25%, transparent); background: color-mix(in srgb, var(--c) 16%, var(--surface)); }
+.blk .ico { grid-row: span 2; width: 42px; height: 42px; border-radius: 12px; background: var(--c); color: var(--on-role); display: grid; place-items: center; }
+.blk .ico svg, .ico svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.blk strong { font: 750 1rem var(--display); line-height: 1.2; }
+.blk small { color: var(--ink2); font-size: .8rem; line-height: 1.3; }
+.b-pass.blk { grid-template-columns: 1fr; text-align: center; justify-items: center; align-content: center; gap: 8px; padding: 14px 10px; border-left-width: 2px; border-top: 7px solid var(--c); }
+.b-pass.blk .ico { grid-row: auto; }
+.lnk { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink3); font-size: .76rem; padding: 4px 0; min-height: 32px; text-align: center; }
+.lnk svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.uplink { grid-area: link; padding: 10px 0; }
+.uplink svg { width: 22px; height: 22px; transform: rotate(90deg); }
+.cloud { grid-area: cloud; border: 2px dashed var(--orange); border-radius: 22px; padding: 14px; background: color-mix(in srgb, var(--orange) 7%, var(--bg)); display: grid; gap: 10px; }
+.cloud .phonelabel { background: var(--orange); }
+.infocard { padding: 22px; display: grid; gap: 16px; position: sticky; top: calc(76px + env(safe-area-inset-top, 0px)); }
+.infocard h3 { font-size: 1.5rem; }
+.infocard .sub { color: var(--ink3); font-size: .9rem; margin-top: -8px; }
+.infocard h4 { font: 700 .78rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--c); margin-bottom: 4px; }
+.infocard section > p { color: var(--ink2); }
+.files { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.files li { display: grid; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--surface2); border: 1px solid var(--line); }
+.files .fr { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.files code { font-size: .86rem; font-weight: 600; overflow-wrap: anywhere; color: var(--ink); }
+.files span.d { color: var(--ink2); font-size: .9rem; }
+.hint { color: var(--ink3); font-size: .88rem; }
+
+/* module 2 */
+.stage { padding: 14px 14px 10px; margin-bottom: 18px; }
+.stagetop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px 6px; }
+.sw { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; font-size: .9rem; cursor: pointer; user-select: none; }
+.sw input { position: absolute; opacity: 0; }
+.sw .tr { width: 42px; height: 24px; border-radius: 999px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+.sw .tr::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .15s; }
+.sw input:checked + .tr { background: var(--orange); }
+.sw input:checked + .tr::after { transform: translateX(18px); }
+.sw input:focus-visible + .tr { outline: 3px solid var(--focus); outline-offset: 2px; }
+svg.map { width: 100%; height: auto; display: block; }
+.map text { font-family: var(--sans); fill: var(--ink); }
+.map .nd rect { fill: color-mix(in srgb, var(--c) 10%, var(--surface)); stroke: color-mix(in srgb, var(--c) 45%, var(--surface)); stroke-width: 2; transition: fill .3s, stroke .3s, stroke-width .3s; }
+.map .nd.on rect { fill: color-mix(in srgb, var(--c) 24%, var(--surface)); stroke: var(--c); stroke-width: 4; }
+.map .nd .t1 { font-size: 15px; font-weight: 700; text-anchor: middle; }
+.map .nd .t2 { font-size: 11px; text-anchor: middle; fill: var(--ink2); }
+.map .nd .ni { stroke: var(--c); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.map .edge { stroke: var(--ink3); stroke-width: 2.2; fill: none; opacity: .55; }
+.map .edge.dash { stroke-dasharray: 5 6; }
+.map .elabel { font-size: 11px; fill: var(--ink3); text-anchor: middle; font-weight: 600; }
+.map marker path { fill: var(--ink3); }
+.map .packet { transition: transform .8s cubic-bezier(.5, 0, .2, 1); }
+.map .packet circle.ring { fill: var(--surface); stroke: var(--c, var(--blue)); stroke-width: 4; transition: stroke .3s; }
+.map .packet path { stroke: var(--c, var(--blue)); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.map .pulse { fill: var(--c, var(--blue)); opacity: .25; animation: pulse 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes pulse { from { transform: scale(.7); opacity: .4; } to { transform: scale(2); opacity: 0; } }
+.flowgrid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.stepcard { padding: 22px; display: grid; gap: 16px; min-width: 0; }
+.stepcard h3 { font-size: clamp(1.35rem, 3vw, 1.75rem); }
+.stephead { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.stephead .n { font: 800 .8rem var(--sans); color: var(--ink3); letter-spacing: .08em; text-transform: uppercase; }
+.dir { font-size: .78rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--surface2); color: var(--ink2); }
+.what { color: var(--ink2); font-size: 1.03rem; display: grid; gap: 10px; }
+.tip { border-left: 5px solid var(--c); background: color-mix(in srgb, var(--c) 9%, var(--surface)); border-radius: 0 12px 12px 0; padding: 12px 16px; color: var(--ink2); font-size: .96rem; }
+.tip b { color: var(--ink); }
+.warn { border-left-color: var(--orange); --c: var(--orange); }
+.stepnav { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-top: 18px; }
+.dots { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; flex: 1; }
+.dot { width: 34px; height: 34px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--c) 55%, var(--surface)); background: var(--surface); font-weight: 750; font-size: .82rem; color: var(--ink2); padding: 0; }
+.dot[aria-current="step"] { background: var(--c); color: var(--on-role); border-color: var(--c); transform: scale(1.12); }
+.dot.past { background: color-mix(in srgb, var(--c) 18%, var(--surface)); }
+.where { padding: 18px; display: grid; gap: 12px; position: sticky; top: calc(76px + env(safe-area-inset-top, 0px)); }
+.where h4 { font: 700 .78rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); }
+.screen { display: grid; gap: 8px; }
+.hcard { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 14px; background: var(--surface2); border: 1px solid var(--line); transition: background .4s, border-color .4s; }
+.hcard .hi { width: 38px; height: 38px; border-radius: 12px; background: var(--blue); color: var(--on-role); display: grid; place-items: center; font-weight: 800; }
+.hcard .hn { flex: 1; font-weight: 700; }
+.hcard .hn small { display: block; font-weight: 500; color: var(--ink3); }
+.hcard .chk { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--ink3); display: grid; place-items: center; transition: all .35s; }
+.hcard .chk svg { width: 18px; height: 18px; stroke: var(--on-role); fill: none; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .3s; }
+.hcard.done { background: color-mix(in srgb, var(--green) 14%, var(--surface)); border-color: var(--green); }
+.hcard.done .chk { background: var(--green); border-color: var(--green); }
+.hcard.done .chk svg { opacity: 1; }
+.hcard.tapping .chk { animation: tap .5s; }
+@keyframes tap { 40% { transform: scale(.78); } 100% { transform: scale(1); } }
+.toastmini { font-size: .85rem; background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 12px; display: flex; justify-content: space-between; gap: 10px; transition: opacity .3s; }
+.toastmini u { font-weight: 700; }
+.store { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--surface); display: grid; gap: 5px; transition: border-color .3s; }
+.store .sh { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: .88rem; }
+.store .sh::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+.store .rows { display: grid; gap: 4px; min-height: 26px; }
+.store .empty { color: var(--ink3); font-size: .82rem; font-style: italic; }
+.row { font: 600 .78rem var(--mono); padding: 5px 8px; border-radius: 7px; background: color-mix(in srgb, var(--c) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--c) 40%, var(--surface)); overflow-wrap: anywhere; animation: pop .45s; }
+@keyframes pop { from { transform: translateY(6px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+.store.flash { border-color: var(--c); }
+.demo { background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; display: grid; gap: 10px; }
+.demo h4 { font: 700 .78rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--ink3); }
+.demo input[type="range"] { width: 100%; accent-color: var(--blue); }
+.verdict { font-weight: 750; padding: 8px 12px; border-radius: 10px; display: inline-block; }
+.verdict.ok { background: color-mix(in srgb, var(--green) 18%, var(--surface)); color: var(--green); }
+.verdict.no { background: color-mix(in srgb, var(--orange) 18%, var(--surface)); color: var(--orange); }
+
+/* code */
+.code { margin: 0; border: 1px solid var(--code-line); border-radius: 12px; background: var(--code-bg); overflow: hidden; min-width: 0; }
+.cf { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 8px 7px 14px; background: color-mix(in srgb, var(--code-bg) 80%, var(--surface2)); border-bottom: 1px solid var(--code-line); }
+.fp { font: 600 .8rem var(--mono); color: var(--ink2); overflow-wrap: anywhere; }
+.cb { padding: 6px 0 8px; font-size: .84rem; line-height: 1.55; }
+.ln { display: grid; grid-template-columns: 3.1em minmax(0, 1fr); gap: 0 10px; padding-right: 12px; min-height: 1.55em; }
+.ln .n { text-align: right; padding-right: 2px; color: var(--code-n); font-family: var(--mono); user-select: none; padding-left: 6px; }
+.ln code { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--code-fg); font-size: inherit; }
+.ln.hl { background: var(--hl); box-shadow: inset 4px 0 0 var(--blue); }
+.ln.gap { color: var(--code-n); }
+.co { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 9px; align-items: start; margin: 2px 12px 8px 3.9em; padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); font: .88rem/1.5 var(--sans); color: var(--ink2); position: relative; }
+.co::before { content: ""; position: absolute; left: 14px; top: -7px; width: 12px; height: 12px; background: var(--surface); border-left: 1px solid var(--line); border-top: 1px solid var(--line); transform: rotate(45deg); }
+.co .cn { width: 22px; height: 22px; border-radius: 50%; background: var(--blue); color: var(--on-role); display: grid; place-items: center; font: 800 .72rem var(--sans); }
+.tk-c { color: var(--tk-c); font-style: italic; } .tk-s { color: var(--tk-s); } .tk-k { color: var(--tk-k); font-weight: 600; } .tk-f { color: var(--tk-f); } .tk-n { color: var(--tk-n); }
+.codes { display: grid; gap: 14px; }
+
+/* module 3: stad */
+.cityin { display: grid; gap: 14px; margin-bottom: 20px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.legend button { border: 1px solid color-mix(in srgb, var(--c) 40%, var(--surface)); background: color-mix(in srgb, var(--c) 10%, var(--surface)); border-radius: 999px; padding: 7px 14px; font-weight: 650; font-size: .88rem; display: inline-flex; gap: 8px; align-items: center; color: var(--ink); }
+.legend button::before { content: ""; width: 12px; height: 12px; border-radius: 4px; background: var(--c); }
+.legend button[aria-pressed="false"] { opacity: .5; background: var(--surface); }
+.finder { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.finder .lbl { font-weight: 700; margin-right: 4px; }
+.fchip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 13px; font-size: .88rem; font-weight: 600; color: var(--ink2); }
+.fchip:hover, .fchip[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.city { display: grid; gap: 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hood { border-radius: 22px; padding: 16px 16px 20px; background: color-mix(in srgb, var(--c) 7%, var(--bg)); border: 2px solid color-mix(in srgb, var(--c) 30%, var(--bg)); display: grid; gap: 16px; align-content: start; transition: opacity .2s, filter .2s; position: relative; }
+.hood.dim { opacity: .28; filter: grayscale(.6); }
+.hood header { display: grid; gap: 2px; }
+.hood h3 { font-size: 1.25rem; color: var(--c); }
+.hood header span { color: var(--ink2); font-size: .9rem; }
+.bgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px 14px; padding-top: 10px; }
+.bld { position: relative; text-align: left; border: 2px solid var(--c); border-radius: 6px 6px 10px 10px; background: var(--surface); padding: 14px 14px 12px; display: grid; gap: 10px; align-content: start; transition: transform .12s, box-shadow .12s; min-width: 0; margin-top: 10px; }
+.bhead { all: unset; box-sizing: border-box; display: grid; gap: 7px; cursor: pointer; width: 100%; min-width: 0; }
+.bhead:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 6px; }
+.bld::before { content: ""; position: absolute; left: -4px; right: -4px; top: -13px; height: 13px; background: var(--c); clip-path: polygon(0 100%, 9% 0, 91% 0, 100% 100%); }
+.bld:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.bld .bt { display: flex; align-items: center; gap: 9px; }
+.bld .bt .ico { width: 30px; height: 30px; border-radius: 8px; background: var(--c); color: var(--on-role); display: grid; place-items: center; flex: none; }
+.bld .bt .ico svg { width: 18px; height: 18px; }
+.bld strong { font: 750 .98rem var(--display); line-height: 1.2; }
+.bld .path { font: 600 .74rem var(--mono); color: var(--c); overflow-wrap: anywhere; }
+.bld .teaser { color: var(--ink2); font-size: .84rem; line-height: 1.4; }
+.bld .teaser::before { content: "Hier moet je zijn als je "; font-weight: 700; color: var(--ink); }
+.bld.open { grid-column: 1 / -1; background: color-mix(in srgb, var(--c) 6%, var(--surface)); box-shadow: var(--shadow); gap: 12px; }
+.bld.found { animation: found 1.4s ease-in-out 2; }
+@keyframes found { 50% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--c) 40%, transparent); } }
+.bd { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); padding-top: 6px; border-top: 1px dashed color-mix(in srgb, var(--c) 40%, var(--line)); }
+.bd h4 { font: 700 .76rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--c); margin-bottom: 6px; }
+.bd ul { margin: 0; padding-left: 18px; color: var(--ink2); font-size: .93rem; display: grid; gap: 4px; }
+.bd ul.fl { list-style: none; padding: 0; }
+.bd ul.fl li { display: grid; gap: 0; }
+.bd ul.fl code { font-size: .84rem; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.roads { height: 14px; border-radius: 8px; background: repeating-linear-gradient(90deg, var(--line) 0 18px, transparent 18px 32px); opacity: .8; grid-column: 1 / -1; }
+
+/* module 4 */
+.concepts { display: grid; gap: 22px; }
+.cpt { padding: 24px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); border-top: 6px solid var(--c); align-items: start; }
+.cpt .ctext { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.cpt h3 { font-size: 1.5rem; }
+.cpt .ctext p { color: var(--ink2); }
+.cpt .cnum { font: 800 .8rem var(--sans); color: var(--c); letter-spacing: .08em; text-transform: uppercase; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.explore { display: grid; gap: 6px; font-size: .88rem; color: var(--ink3); }
+.cright { display: grid; gap: 14px; min-width: 0; }
+.days { display: flex; flex-wrap: wrap; gap: 6px; }
+.day { width: 38px; height: 44px; border-radius: 9px; border: 2px solid var(--line); background: var(--surface); font-weight: 750; font-size: .78rem; display: grid; place-items: center; line-height: 1.1; padding: 0; }
+.day small { font-size: .62rem; font-weight: 600; color: var(--ink3); }
+.day[data-s="done"] { background: var(--green); color: var(--on-role); border-color: var(--green); } .day[data-s="done"] small { color: inherit; opacity: .8; }
+.day[data-s="missed"] { background: color-mix(in srgb, var(--orange) 22%, var(--surface)); color: var(--orange); border-color: var(--orange); }
+.day[data-s="open"] { border-style: dashed; color: var(--ink3); }
+.counts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.cnt { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 10px 14px; }
+.cnt b { font: 800 2rem/1 var(--display); display: block; }
+.cnt span { font-size: .8rem; color: var(--ink2); }
+.bellrow { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.lis { display: grid; gap: 6px; }
+.li { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font-size: .88rem; transition: background .2s, border-color .2s, transform .2s; display: flex; justify-content: space-between; gap: 10px; }
+.li.on { background: color-mix(in srgb, var(--green) 20%, var(--surface)); border-color: var(--green); transform: translateX(6px); }
+.li small { color: var(--ink3); font-family: var(--mono); }
+
+footer { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--ink3); font-size: .9rem; display: grid; gap: 6px; }
+#tip { position: fixed; z-index: 80; max-width: min(300px, calc(100vw - 24px)); background: var(--ink); color: var(--bg); padding: 9px 12px; border-radius: 10px; font-size: .86rem; line-height: 1.4; pointer-events: none; box-shadow: var(--shadow); }
+.fade { animation: fadein .35s ease; }
+@keyframes fadein { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 960px) {
+  .m1grid, .flowgrid, .herogrid { grid-template-columns: minmax(0, 1fr); }
+  .infocard, .where { position: static; }
+  .city { grid-template-columns: minmax(0, 1fr); }
+  .cpt { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .dgrid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "zaal" "pass" "l1" "keuken" "l2" "kast" "l3" "bez"; }
+  .b-pass.blk { grid-template-columns: 42px minmax(0, 1fr); text-align: left; justify-items: stretch; border-top-width: 2px; border-left-width: 7px; margin: 8px 0; }
+  .b-pass.blk .ico { grid-row: span 2; }
+  .brand span { display: none; }
+}
+@media (max-width: 520px) { .ln { grid-template-columns: 2.6em minmax(0, 1fr); } .co { margin-left: 3.2em; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#start" aria-label="Naar het startscherm"><i aria-hidden="true"></i><span>Habit Builder</span></a>
+    <nav class="tabs" aria-label="Modules" id="tabs"></nav>
+    <button class="theme" id="themeBtn" type="button" aria-label="Wissel tussen licht en donker"><span id="themeLbl">Thema</span></button>
+  </div>
+</header>
+
+<main class="wrap" id="main">
+
+<!-- ===== START ===== -->
+<section class="view" id="v-start" hidden>
+  <div class="hero">
+    <span class="eyebrow">Onboarding · kaart van de codebase</span>
+    <h1>Habit Builder, van binnenuit</h1>
+    <p class="lede">Welkom! Je gaat een echte app leren kennen waarmee mensen <strong>gewoontes opbouwen</strong>: afvinken, reeksen (streaks), herinneringen en vrienden. Er is <strong>geen framework en geen buildstap</strong>. Het is gewoon JavaScript dat je kunt lezen zoals het er staat. Dat maakt het een prima plek om te leren hoe een complete app in elkaar zit.</p>
+    <div class="tags" id="heroTags"></div>
+  </div>
+
+  <div class="herogrid">
+    <div class="modcards" id="modcards" style="grid-template-columns: repeat(auto-fit, minmax(230px, 1fr))"></div>
+    <aside class="card qs">
+      <h3>Zo draai je het zelf</h3>
+      <p class="hint">Node 22 of nieuwer. Open de repo in je editor en houd deze pagina ernaast.</p>
+      <div class="cmd"><code>npm run serve<small>de app op http://localhost:5173/</small></code><button class="mini" data-copy="npm run serve" type="button">Kopieer</button></div>
+      <div class="cmd"><code>npm ci &amp;&amp; npm test<small>alle tests (node:test), eerst één keer <span class="ic">npm ci</span></small></code><button class="mini" data-copy="npm ci && npm test" type="button">Kopieer</button></div>
+      <div class="cmd"><code>npm run stage<small>maakt de map <span class="ic">_site/</span> zoals die online gaat</small></code><button class="mini" data-copy="npm run stage" type="button">Kopieer</button></div>
+      <p class="hint">De app werkt zonder account: alles staat dan alleen op jouw apparaat. Inloggen voegt synchronisatie toe.</p>
+    </aside>
+  </div>
+
+  <div class="card howto">
+    <h3>Hoe leer je hier het meest van?</h3>
+    <div><b>1 · Klik overal op.</b>Blokken, stappen, gebouwen: alles met een rand reageert en laat iets zien.</div>
+    <div><b>2 · Open de bestanden erbij.</b>Elk codefragment komt letterlijk uit de repo, met het echte regelnummer.</div>
+    <div><b>3 · Onderstreepte woorden</b>hebben een <span class="term" tabindex="0" data-tip="Precies zo: hover, of tik erop op je telefoon, voor een korte uitleg van vakjargon.">stippellijn</span>. Hover of tik voor uitleg.</div>
+    <div><b>4 · Volgorde.</b>Begin bij module 1; elke module bouwt voort op het beeld van de vorige.</div>
+  </div>
+</section>
+
+<!-- ===== MODULE 1 ===== -->
+<section class="view" id="v-grote-plaatje" hidden>
+  <div class="mhead">
+    <span class="eyebrow">Module 1</span>
+    <h2>Het grote plaatje</h2>
+    <p>Eerst een verhaal, dan de kaart. Klik straks op elk blok om te zien wat het doet, waarom het los staat en welke bestanden je moet kennen.</p>
+  </div>
+  <div class="card story"><p>Denk aan een <strong>restaurant</strong>. Gasten (jij) bestellen in de <strong>zaal</strong>. De bestelling gaat naar de <strong>keuken</strong>, waar vaste recepten gelden: een kok mag niet zomaar bedenken dat een pizza ook een taart heet. De kok pakt ingrediënten uit de <strong>voorraadkast</strong> naast de keuken. Raakt die leeg, dan komt een <strong>bezorger</strong> met bonnetjes langs het <strong>magazijn buiten de stad</strong>. Valt de weg weg (geen internet)? Dan blijft het restaurant gewoon open: de kast is vol en de bonnetjes wachten. Is een gerecht klaar, dan gaat de <strong>bel op de pass</strong> en kijkt elke ober of er iets op zijn tafel hoort te komen.</p></div>
+  <div class="m1grid">
+    <div>
+      <div class="dgtools">
+        <div class="seg" role="group" aria-label="Taal van de kaart"><button type="button" id="langRest" aria-pressed="true">Restaurant</button><button type="button" id="langTech" aria-pressed="false">Code</button></div>
+        <span class="hint">Klik op een blok →</span>
+      </div>
+      <div class="dg" id="dg"></div>
+    </div>
+    <aside class="card infocard" id="info" aria-live="polite"></aside>
+  </div>
+</section>
+
+<!-- ===== MODULE 2 ===== -->
+<section class="view" id="v-volg-het-pakketje" hidden>
+  <div class="mhead">
+    <span class="eyebrow">Module 2</span>
+    <h2>Volg het pakketje</h2>
+    <p>De belangrijkste handeling in de app: je tikt op het vinkje van <em>Hardlopen</em>. We volgen die ene tik door de hele code, tot op een tweede telefoon. Elk fragment komt uit de repo. Een <span class="term" tabindex="0" data-tip="Eén record dat zegt: 'habit X is op dag Y gedaan'. De app noemt het een check-in.">check-in</span> is het pakketje.</p>
+  </div>
+  <div class="card stage">
+    <div class="stagetop">
+      <span class="eyebrow">De route van je tik</span>
+      <label class="sw"><input type="checkbox" id="offline"><span class="tr" aria-hidden="true"></span>Vliegtuigmodus (geen internet)</label>
+    </div>
+    <svg class="map" id="map" viewBox="0 0 780 270" role="img" aria-label="Route van de tik door zaal, keuken, voorraadkast, bezorger en magazijn"></svg>
+  </div>
+  <div class="flowgrid">
+    <article class="card stepcard" id="step" aria-live="polite"></article>
+    <aside class="card where" id="where"></aside>
+  </div>
+  <div class="stepnav">
+    <button class="btn" id="prev" type="button">← Vorige stap</button>
+    <div class="dots" id="dots" role="group" aria-label="Kies een stap"></div>
+    <button class="btn primary" id="next" type="button">Volgende stap →</button>
+  </div>
+  <p class="hint" style="margin-top:12px">Tip: gebruik <span class="kbd">←</span> en <span class="kbd">→</span> op je toetsenbord.</p>
+</section>
+
+<!-- ===== MODULE 3 ===== -->
+<section class="view" id="v-stadskaart" hidden>
+  <div class="mhead">
+    <span class="eyebrow">Module 3</span>
+    <h2>De stadskaart</h2>
+    <p>De mappen van de repo als wijken. Elke kleur is een rol. Zoek eerst op wat je wilt doen, of klik een gebouw open om te zien welke bestanden erin staan.</p>
+  </div>
+  <div class="cityin">
+    <div class="legend" id="legend" role="group" aria-label="Filter op rol"></div>
+    <div class="finder" id="finder"><span class="lbl">Ik wil…</span></div>
+  </div>
+  <div class="city" id="city"></div>
+</section>
+
+<!-- ===== MODULE 4 ===== -->
+<section class="view" id="v-patronen" hidden>
+  <div class="mhead">
+    <span class="eyebrow">Module 4</span>
+    <h2>Vijf patronen die je overal terugziet</h2>
+    <p>Een <span class="term" tabindex="0" data-tip="Een bewezen manier om een terugkerend probleem op te lossen, met een eigen naam zodat ontwikkelaars er kort over kunnen praten.">patroon</span> is een naam voor een slimme oplossing die je vaker tegenkomt. Als je deze vijf herkent, begrijp je wáárom de code zo is opgezet. Elk patroon heeft een stukje echte code en soms iets om mee te spelen.</p>
+  </div>
+  <div class="concepts" id="concepts"></div>
+</section>
+
+<footer>
+  <span>Momentopname: branch <span class="ic" id="fBranch"></span> bij commit <span class="ic" id="fCommit"></span>. Regelnummers schuiven mee met de code; zoek dan op met <span class="ic">git grep -n "naam"</span>.</span>
+  <span>Verder lezen: <span class="ic">docs/README.md</span> (overzicht van alle documentatie), <span class="ic">docs/PLAN.md</span> (de domeinregels) en <span class="ic">docs/WERKWIJZE.md</span> (hoe het team werkt).</span>
+</footer>
+</main>
+<script>
+'use strict';
+const CODE = {"s1":{"file":"src/ui/components/habit-card.js","lang":"js","rows":[{"n":89,"t":"    ...tapProps(tappable, () => onToggle(entry)),"},{"gap":true},{"n":99,"t":"    : h('button', {"},{"n":100,"t":"      type: 'button',"},{"n":101,"t":"      class: 'check',"},{"n":102,"t":"      dataset: { state, focusKey: key('check') },"},{"n":103,"t":"      'aria-pressed': state === 'done' || state === 'minimal' ? 'true' : 'false',"},{"n":104,"t":"      'aria-label': (state === 'open' ? nl.today.check(habit.name) : nl.today.uncheck(habit.name)) + partLabel,"},{"n":105,"t":"      disabled: !canLog,"},{"n":106,"t":"      onclick: () => onToggle(entry),"},{"n":107,"t":"    }, checkFace(state)),"}],"notes":{"89":"Tik **ergens op het kaartje**: `tapProps` luistert naar een click en roept `onToggle(entry)` aan (een grote vlak raakt makkelijker dan een rondje).","103":"`aria-pressed` vertelt een schermlezer of dit vinkje aan of uit staat. Toegankelijkheid zit er vanaf het begin in.","106":"Tik je op de ronde knop zelf? Exact dezelfde functie. Eén weg naar binnen, twee manieren om er te komen."}},"s2":{"file":"src/ui/views/today.js","lang":"js","rows":[{"n":116,"t":"  function toggle(entry) {"},{"gap":true},{"n":127,"t":"    return entryState(entry) === 'open'"},{"n":128,"t":"      ? perform(() => log(entry.habitId, 'done'), nl.today.toasts.done(name))"},{"n":129,"t":"      : perform(() => clearCheckIn(repo, { habitId: entry.habitId, date }, today), nl.today.toasts.cleared(name));"}],"notes":{"127":"`entryState(entry)` zegt of de kaart nu \"open\" is (nog niet gedaan).","128":"Open? Dan **afvinken**: `log()` is een korte weg naar `logCheckIn(...)` (regel 107 in dit bestand). `perform()` voert uit en toont daarna een toast.","129":"Al gedaan? Dan werkt dezelfde tik als **terugdraaien**: de check-in wissen."}},"s3":{"file":"src/app/actions.js","lang":"js","rows":[{"n":38,"t":"export async function logCheckIn(repo, { habitId, date, status, note = null, value = null, parts = null }, today) {"},{"n":39,"t":"  if (!canBackfill(date, today)) throw new RuleError('backfill_window');"},{"n":40,"t":"  const previous = await repo.getCheckIn(habitId, date);"},{"n":41,"t":"  await repo.setCheckIn({ habitId, date, status, note, value, parts });"},{"n":42,"t":"  return { undo: () => restoreCheckIn(repo, habitId, date, previous) };"},{"n":43,"t":"}"}],"notes":{"39":"Eerst de regel: mag dit wel? Zo niet, dan stopt alles hier met een `RuleError`.","40":"Wat stond er voor deze dag? Dat onthouden we...","41":"Pas dan wordt er iets opgeslagen, via de repository.","42":"...om **\"Ongedaan maken\"** gratis te kunnen aanbieden: de functie geeft een `undo` terug die het oude record terugzet."}},"s4":{"file":"src/domain/rules.js","lang":"js","rows":[{"n":5,"t":"/** Terugwerkend invullen of corrigeren: vandaag t/m 14 dagen terug, nooit in de toekomst. */"},{"n":6,"t":"export function canBackfill(date, today) {"},{"n":7,"t":"  const age = diffDays(today, date);"},{"n":8,"t":"  return age >= 0 && age \u003c= BACKFILL_DAYS;"},{"n":9,"t":"}"}],"notes":{"7":"`diffDays` rekent uit hoeveel dagen `date` geleden is. Pure rekensom: geen klok, geen scherm.","8":"Tussen 0 en `BACKFILL_DAYS` (zie hieronder) mag het. Negatief (de toekomst) niet."}},"s4b":{"file":"src/domain/constants.js","lang":"js","rows":[{"n":11,"t":"export const BACKFILL_DAYS = 14;"}],"notes":{"11":"Een afspraak met een naam: wil je 30 dagen terug kunnen, dan pas je **één getal** aan."}},"s5":{"file":"src/data/repository.js","lang":"js","rows":[{"n":128,"t":"    async setCheckIn({ habitId, date, status, note = null, value = null, parts = null }) {"},{"n":129,"t":"      const errors = [];"},{"n":130,"t":"      if (!habitId) errors.push({ field: 'habitId', code: 'required' });"},{"n":131,"t":"      if (!isValidDate(date)) errors.push({ field: 'date', code: 'invalid' });"},{"n":132,"t":"      if (!CHECK_IN_STATUSES.includes(status)) errors.push({ field: 'status', code: 'invalid' });"},{"gap":true},{"n":137,"t":"      if (errors.length > 0) throw new ValidationError(errors);"},{"gap":true},{"n":140,"t":"      return upsert('checkIns', { id: checkInId(habitId, date), habitId, date, status, note: cleanNote, value, ...(parts === null ? {} : { parts }) });"}],"notes":{"130":"De repository bewaakt de kwaliteit van wat de kast in gaat: geen habit-id, geen opslag.","132":"`CHECK_IN_STATUSES` bevat o.a. `done`, `minimal`, `skipped` en `wont`. Iets anders wordt geweigerd.","137":"Een foutlijst? Dan een `ValidationError` en er wordt niets weggeschreven.","140":"Het id is `habitId|datum`: **één check-in per habit per dag**. Opnieuw afvinken overschrijft dus netjes."}},"s6a":{"file":"src/data/repository.js","lang":"js","rows":[{"n":62,"t":"  const track = (collection, id) =>"},{"n":63,"t":"    store.put('outbox', { id: `${collection}|${id}`, collection, recordId: id, rev: `${Date.now()}-${++revCounter}` });"},{"gap":true},{"n":65,"t":"  async function upsert(collection, record) {"},{"n":66,"t":"    const existing = await store.get(collection, record.id);"},{"n":67,"t":"    const stamped = { ...record, createdAt: existing?.createdAt ?? record.createdAt ?? now(), updatedAt: now(), deletedAt: null };"},{"n":68,"t":"    await store.put(collection, stamped);"},{"n":69,"t":"    await track(collection, record.id);"},{"n":70,"t":"    return stamped;"},{"n":71,"t":"  }"}],"notes":{"63":"Het **bonnetje**: een regel in de `outbox` met alleen \"dit record is gewijzigd\". `rev` verandert elke keer, zodat een wijziging tijdens het versturen niet verloren gaat.","67":"Elk record krijgt `createdAt` en `updatedAt`, zodat je altijd weet wanneer iets veranderde.","68":"Eerst het record zelf opslaan...","69":"...en dan het bonnetje erbij. Deze twee gaan **altijd samen**."}},"s6b":{"file":"src/data/idb-store.js","lang":"js","rows":[{"n":49,"t":"        async put(name, record) {"},{"n":50,"t":"          const tx = db.transaction(name, 'readwrite');"},{"n":51,"t":"          tx.objectStore(name).put(record);"},{"n":52,"t":"          await done(tx);"},{"n":53,"t":"        },"}],"notes":{"51":"IndexedDB: de database die je browser (of telefoon) zelf meebrengt. `put` = invoegen of overschrijven.","52":"Pas als de transactie echt is weggeschreven gaat het door: dit is het moment dat je check-in **veilig** is, ook zonder internet."}},"s7a":{"file":"src/ui/views/today.js","lang":"js","rows":[{"n":61,"t":"async function perform(action, message = null) {"},{"n":62,"t":"  try {"},{"n":63,"t":"    const { undo } = await action();"},{"n":64,"t":"    notifyChanged();"},{"n":65,"t":"    if (message) {"},{"n":66,"t":"      showToast({"},{"n":67,"t":"        message,"},{"n":68,"t":"        actionLabel: nl.app.undo,"},{"n":69,"t":"        onAction: async () => {"},{"n":70,"t":"          await undo();"},{"n":71,"t":"          notifyChanged();"},{"n":72,"t":"        },"},{"n":73,"t":"      });"},{"n":74,"t":"    }"}],"notes":{"63":"De handeling is klaar (`await`)...","64":"...dus **de bel**: `notifyChanged()`.","68":"De toast heeft een knop **Ongedaan maken**; die gebruikt de `undo` uit stap 3 en belt daarna opnieuw."}},"s7b":{"file":"src/ui/state.js","lang":"js","rows":[{"n":55,"t":"export const notifyChanged = () => events.dispatchEvent(new Event('changed'));"}],"notes":{"55":"De hele bel is één regel: een `EventTarget` (een berichtenbus die elke browser kent) krijgt een eventje \"changed\"."}},"s7c1":{"file":"src/ui/live.js","lang":"js","rows":[{"n":44,"t":"  const stop = onViewChanged(() => (root.isConnected ? refresh() : stop()));"}],"notes":{"44":"Luisteraar 1: **het scherm**. Staat hij nog op de pagina? Dan opnieuw tekenen."}},"s7c2":{"file":"src/ui/account.js","lang":"js","rows":[{"n":214,"t":"  onChanged(() => {"},{"n":215,"t":"    if (account.status === 'signed-in') scheduleSync();"},{"n":216,"t":"  });"}],"notes":{"215":"Luisteraar 2: **de bezorger**. Ingelogd? Plan een sync (zie stap 9)."}},"s7c3":{"file":"src/main.js","lang":"js","rows":[{"n":169,"t":"onChanged(checkForAchievements);"}],"notes":{"169":"Luisteraar 3: **prestaties**. Heb je met deze check-in een beloning verdiend?"}},"s8a":{"file":"src/ui/live.js","lang":"js","rows":[{"n":16,"t":"  async function refresh() {"},{"n":17,"t":"    const mine = ++latest;"},{"n":18,"t":"    let node;"},{"n":19,"t":"    try {"},{"n":20,"t":"      node = render(await load(), refresh);"},{"gap":true},{"n":25,"t":"    if (mine !== latest) return; // er is al een nieuwere hertekening onderweg"},{"gap":true},{"n":34,"t":"    fill(root, node);"}],"notes":{"20":"`load()` haalt verse data op, `render()` bouwt er nieuwe elementen van.","25":"Komen er twee wijzigingen snel achter elkaar? Dan wint de nieuwste tekening.","34":"`fill()` vervangt de oude inhoud door de nieuwe. Je ziet het vinkje."}},"s8b":{"file":"src/ui/views/today.js","lang":"js","rows":[{"n":88,"t":"    load: async () => {"},{"n":89,"t":"      const snapshot = await state.repo.snapshot();"},{"n":90,"t":"      return {"},{"n":91,"t":"        view: buildDayView({ snapshot, date, today: state.today, agenda: agenda.itemsFor(date) }),"}],"notes":{"89":"Het Vandaag-scherm vraagt de **hele momentopname** (`snapshot`) van alle data op bij de repository.","91":"`buildDayView` maakt daar de lijsten van die je ziet (de \"view-model\"); puur en dus testbaar."}},"s8c":{"file":"src/domain/today.js","lang":"js","rows":[{"n":33,"t":"    for (const c of checkIns) {"},{"n":34,"t":"      if (c.date === today) {"},{"n":35,"t":"        loggedToday = c.status;"},{"n":36,"t":"        valueToday = c.value ?? null;"},{"n":37,"t":"        partsToday = c.parts ?? null;"},{"n":38,"t":"        noteToday = c.note ?? null;"},{"n":39,"t":"      }"}],"notes":{"34":"Staat er voor déze dag een check-in? Dan weet de kaart het...","35":"...en wordt `loggedToday` = `done`: het kaartje kleurt, de ring loopt vol."}},"s9a":{"file":"src/ui/account.js","lang":"js","rows":[{"n":79,"t":"function scheduleSync() {"},{"n":80,"t":"  clearTimeout(debounce);"},{"n":81,"t":"  debounce = setTimeout(syncNow, 1500);"},{"n":82,"t":"}"}],"notes":{"81":"Een **debounce**: wacht 1,5 seconde. Tik je snel meerdere vinkjes aan, dan is het één bezorgronde in plaats van vijf."}},"s9b":{"file":"src/data/sync.js","lang":"js","rows":[{"n":41,"t":"    const outbox = (await store.getAll('outbox')).slice(0, SYNC_BATCH);"},{"n":42,"t":"    if (outbox.length === 0) return { done: true, pushed: 0, dropped: 0 };"},{"gap":true},{"n":45,"t":"    for (const entry of outbox) {"},{"n":46,"t":"      const record = await store.get(entry.collection, entry.recordId);"},{"n":47,"t":"      if (record) rows.push({ collection: entry.collection, id: entry.recordId, data: record, deleted_at: record.deletedAt ?? null, entry });"},{"n":48,"t":"    }"},{"gap":true},{"n":55,"t":"        await remote.push(batch.map(({ entry, ...row }) => row));"},{"gap":true},{"n":73,"t":"    for (const entry of outbox) {"},{"n":74,"t":"      if (!settled.has(entry.id)) continue;"},{"n":75,"t":"      const current = await store.get('outbox', entry.id);"},{"n":76,"t":"      if (current && current.rev === entry.rev) await store.delete('outbox', entry.id);"},{"n":77,"t":"    }"}],"notes":{"41":"Pak (maximaal 200) bonnetjes uit de outbox.","46":"Zoek bij elk bonnetje het echte record erbij.","55":"Versturen. De sync-motor weet niet dat het Supabase is: hij praat met een \"remote\" die `push` kan.","76":"Pas als het gelukt is verdwijnt het bonnetje, en **alleen als `rev` niet intussen veranderd is**. Zo gaat een wijziging tijdens het versturen nooit verloren."}},"off1":{"file":"src/ui/account.js","lang":"js","rows":[{"n":59,"t":"export async function syncNow() {"},{"n":60,"t":"  if (!engine || !navigator.onLine) return null;"}],"notes":{"60":"Geen internet? `syncNow()` doet **niets**: geen foutmelding, geen verlies. De bonnetjes blijven in de outbox liggen."}},"off2":{"file":"src/ui/account.js","lang":"js","rows":[{"n":223,"t":"  window.addEventListener('online', () => {"},{"n":224,"t":"    if (account.status === 'signed-in') syncNow();"}],"notes":{"223":"Zodra de browser zegt \"je bent weer online\" start de bezorger alsnog."}},"s10a":{"file":"src/data/supabase-remote.js","lang":"js","rows":[{"n":17,"t":"    async push(rows) {"},{"n":18,"t":"      for (let i = 0; i \u003c rows.length; i += SYNC_BATCH) {"},{"n":19,"t":"        const chunk = rows.slice(i, i + SYNC_BATCH).map((row) => ({"},{"n":20,"t":"          user_id: userId,"},{"n":21,"t":"          collection: row.collection,"},{"n":22,"t":"          id: row.id,"},{"n":23,"t":"          data: row.data,"},{"n":24,"t":"          deleted_at: row.deleted_at,"},{"n":25,"t":"        }));"},{"n":26,"t":"        const { error } = await client.from('records').upsert(chunk, { onConflict: 'user_id,collection,id' });"},{"n":27,"t":"        if (error) throw toError(error, 'Versturen mislukt');"}],"notes":{"21":"Elk record krijgt het `user_id` van de ingelogde gebruiker mee.","23":"`data` is het hele record als JSON. Eén tabel voor alles.","26":"`upsert` = \"voeg toe, of overschrijf als het al bestaat\". De combinatie `user_id,collection,id` is de sleutel: wie het laatst pusht, wint."}},"s10b":{"file":"supabase/migrations/0001_init.sql","lang":"sql","rows":[{"n":54,"t":"alter table public.records enable row level security;"},{"n":55,"t":"alter table public.records force row level security;"},{"gap":true},{"n":63,"t":"create policy \"records: eigen rijen toevoegen\" on public.records"},{"n":64,"t":"  for insert to authenticated"},{"n":65,"t":"  with check (user_id = (select auth.uid()));"}],"notes":{"55":"**Row Level Security**: de database zelf bewaakt wie welke rijen mag zien. Zelfs een bug in de app kan niet bij andermans data.","65":"\"Je mag alleen schrijven als `user_id` jouw eigen id is.\" Dat is de hele beveiliging in één regel."}},"s11a":{"file":"src/data/sync.js","lang":"js","rows":[{"n":97,"t":"      const rows = await remote.pull(cursor, SYNC_PAGE);"},{"gap":true},{"n":100,"t":"      for (const row of rows) {"},{"n":101,"t":"        cursor = Math.max(cursor, row.seq);"},{"n":102,"t":"        if (!DATA_COLLECTIONS.includes(row.collection)) continue; // onbekend (nieuwere app-versie): negeren"},{"n":103,"t":"        if (pending.has(`${row.collection}|${row.id}`)) continue;"},{"gap":true},{"n":107,"t":"        await store.put(row.collection, incoming);"}],"notes":{"97":"Het andere toestel vraagt: geef alles wat nieuwer is dan mijn `cursor` (de laatste `seq` die ik al zag).","103":"Staat er lokaal nog een wijziging klaar? Dan wint die, hij gaat zo meteen zelf mee naar de server.","107":"Zet het binnengekomen record in de eigen IndexedDB. Daarna kent die telefoon jouw vinkje ook."}},"s11b":{"file":"src/ui/account.js","lang":"js","rows":[{"n":64,"t":"    if (result.pulled > 0) await reloadSettings(); // ververst ook de schermen"}],"notes":{"64":"Is er iets nieuws binnengekomen? Dan: `reloadSettings()`, zie hieronder."}},"s11c":{"file":"src/ui/state.js","lang":"js","rows":[{"n":48,"t":"export async function reloadSettings() {"},{"n":49,"t":"  state.settings = await state.repo.getSettings();"},{"n":50,"t":"  applyTheme(state.settings.theme);"},{"n":51,"t":"  recomputeToday();"},{"n":52,"t":"  notifyChanged();"},{"n":53,"t":"}"}],"notes":{"52":"En daar is **de bel weer**: `notifyChanged()`. Het scherm van de tweede telefoon tekent opnieuw en toont je vinkje. Rondje klaar."}},"p1":{"file":"src/domain/streaks.js","lang":"js","rows":[{"n":10,"t":"export function computeStreaks(units) {"},{"n":11,"t":"  let current = 0;"},{"n":12,"t":"  let best = 0;"},{"n":13,"t":"  for (const unit of units) {"},{"n":14,"t":"    if (isPositive(unit)) {"},{"n":15,"t":"      current += 1;"},{"n":16,"t":"      if (current > best) best = current;"},{"n":17,"t":"    } else if (unit.status === 'missed') {"},{"n":18,"t":"      current = 0;"},{"n":19,"t":"    }"},{"n":20,"t":"  }"},{"n":21,"t":"  return { current, best };"},{"n":22,"t":"}"}],"notes":{"10":"Alleen `units` erin, `{ current, best }` eruit. Geen klok, geen scherm, geen opslag.","14":"Gedaan: de reeks groeit.","17":"Gemist: terug naar nul. Alles wat hier gebeurt is een gewone `for`-lus."}},"p1b":{"file":"tests/guardrails.test.js","lang":"js","rows":[{"n":42,"t":"    .filter((f) => f.endsWith('.js'));"},{"n":43,"t":"  const impure = /\\b(window|document|localStorage|sessionStorage|indexedDB|fetch|navigator|location)\\b|from\\s+['\"]\\.\\.\\/(ui|data)\\//;"},{"n":44,"t":"  const offenders = domainFiles.filter((f) => {"}],"notes":{"42":"Een **test** bewaakt de afspraak: komt er in `src/domain` of `src/app` een `window`, `fetch` of `localStorage` in, dan wordt de build rood."}},"p2a":{"file":"src/data/index.js","lang":"js","rows":[{"n":6,"t":"export async function openRepository() {"},{"n":7,"t":"  try {"},{"n":8,"t":"    return createRepository({ store: await openIdbStore() });"},{"n":9,"t":"  } catch (error) {"},{"n":10,"t":"    console.warn('IndexedDB niet beschikbaar, tijdelijk geheugen gebruikt:', error);"},{"n":11,"t":"    return createRepository({ store: createMemoryStore() });"},{"n":12,"t":"  }"},{"n":13,"t":"}"}],"notes":{"8":"De echte opslag (IndexedDB) wordt als parameter **aan de repository gegeven**...","11":"...en kan dat niet? Dan krijgt dezelfde repository een geheugen-opslag. De rest van de app merkt niets."}},"p2b":{"file":"src/data/repository.js","lang":"js","rows":[{"n":53,"t":"export function createRepository({"},{"n":54,"t":"  store,"},{"n":55,"t":"  now = () => new Date().toISOString(),"},{"n":56,"t":"  uuid = () => crypto.randomUUID(),"},{"n":57,"t":"  timezone = detectTimeZone,"},{"n":58,"t":"}) {"}],"notes":{"54":"`store` komt van buiten. Dat is **dependency injection**.","55":"Zelfs de klok en het id-nummer zijn te vervangen. Zo kunnen tests precies voorspellen wat er gebeurt."}},"p3a":{"file":"src/data/repository.js","lang":"js","rows":[{"n":73,"t":"  async function softDelete(collection, id) {"},{"n":74,"t":"    const existing = await store.get(collection, id);"},{"n":75,"t":"    if (!existing || existing.deletedAt != null) return false;"},{"n":76,"t":"    await store.put(collection, { ...existing, deletedAt: now(), updatedAt: now() });"},{"n":77,"t":"    await track(collection, id);"},{"n":78,"t":"    return true;"},{"n":79,"t":"  }"}],"notes":{"74":"Een record verwijderen? Nee: markeren met `deletedAt`...","77":"...zodat de sync dit \"verwijderd\" ook kan doorgeven aan je andere apparaten."}},"p3b":{"file":"src/data/sync.js","lang":"js","rows":[{"n":6,"t":"// Werkwijze per ronde:"},{"n":7,"t":"//   1. PUSH   alles uit de outbox naar de server. Een outbox-regel wordt pas gewist als er in de tussentijd niet"},{"n":8,"t":"//             opnieuw naar dat record is geschreven (rev ongewijzigd), anders gaat hij in de volgende ronde mee."},{"n":9,"t":"//   2. PULL   alles op de server met seq > cursor. Een record waar lokaal nog een wijziging voor klaarstaat wordt"},{"n":10,"t":"//             overgeslagen: de lokale versie is nieuwer en gaat zo meteen mee."},{"n":11,"t":"// Conflicten: wie het laatst pusht wint (per record). Afgeleide gegevens (reeksen, sterkte, …) worden nooit gesynct."}],"notes":{"7":"Eerst alles uit de outbox naar de server brengen.","9":"Dan ophalen wat anderen hebben veranderd.","11":"Bij twee wijzigingen aan hetzelfde record wint de laatste. Eenvoudig, en voor een habit-app goed genoeg."}},"p4":{"file":"src/ui/state.js","lang":"js","rows":[{"n":6,"t":"const events = new EventTarget();"},{"gap":true},{"n":55,"t":"export const notifyChanged = () => events.dispatchEvent(new Event('changed'));"},{"gap":true},{"n":64,"t":"export function onChanged(listener) {"},{"n":65,"t":"  events.addEventListener('changed', listener);"},{"n":66,"t":"  return () => events.removeEventListener('changed', listener);"},{"n":67,"t":"}"}],"notes":{"6":"De berichtenbus.","55":"Roepen: \"er is iets veranderd\".","65":"Luisteren: geef een functie mee; je krijgt een functie terug om weer te stoppen."}},"p5a":{"file":"src/ui/dom.js","lang":"js","rows":[{"n":22,"t":"export function h(tag, props = {}, ...children) {"},{"n":23,"t":"  const el = document.createElement(tag);"},{"n":24,"t":"  for (const [key, value] of Object.entries(props ?? {})) {"},{"n":25,"t":"    if (value == null || value === false) continue;"},{"n":26,"t":"    if (key === 'class') el.className = value;"},{"n":27,"t":"    else if (key === 'dataset') {"},{"n":28,"t":"      for (const [name, data] of Object.entries(value)) if (data != null && data !== false) el.dataset[name] = String(data);"},{"n":29,"t":"    }"},{"n":30,"t":"    else if (key.startsWith('on') && typeof value === 'function') {"},{"n":31,"t":"      el.addEventListener(key.slice(2).toLowerCase(), value);"},{"n":32,"t":"    } else el.setAttribute(key, value === true ? '' : String(value));"},{"n":33,"t":"  }"},{"n":34,"t":"  return fill(el, ...children);"},{"n":35,"t":"}"}],"notes":{"22":"`h('li', { class: 'x' }, 'tekst')` bouwt een echt element. Dat is het hele \"framework\".","30":"`onclick`-achtige eigenschappen worden luisteraars.","34":"Kinderen komen via `fill()`: tekst wordt altijd een **tekstnode**, nooit HTML. Een gebruiker die `\u003cscript>` als habit-naam typt, ziet gewoon die tekst."}},"p5b":{"file":"src/main.js","lang":"js","rows":[{"n":53,"t":"const routes = ["},{"n":54,"t":"  { path: '/today', render: (ctx) => todayView(ctx) },"},{"n":55,"t":"  { path: '/habits', render: () => habitsView() },"},{"n":56,"t":"  { path: '/habits/new', render: ({ query }) => habitFormView({ id: null, template: query.template ?? null, intro: query.intro === '1' }) },"}],"notes":{"53":"De routetabel: welke `#`-url hoort bij welke schermfunctie. `:id` is een stuk dat varieert."}}};
+const COUNTS = {"files":480,"views":16,"components":39,"domain":31,"app":28,"data":15,"tests":102,"tools":33,"docs":35,"migrations":12,"todayLines":602,"commit":"f0581ac","branch":"develop"};
+
+/* ---------- kleine hulpfuncties ---------- */
+const NS = 'http://www.w3.org/2000/svg';
+const add = (el, kids) => { for (const k of kids.flat(9)) { if (k == null || k === false) continue; el.appendChild(k instanceof Node ? k : document.createTextNode(String(k))); } return el; };
+const h = (tag, props, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  return add(el, kids);
+};
+const s = (tag, props, ...kids) => {
+  const el = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(props || {})) if (v != null && v !== false) el.setAttribute(k, String(v));
+  return add(el, kids);
+};
+const $ = (sel, root = document) => root.querySelector(sel);
+const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChild); return el; };
+const safeStore = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* opslag geblokkeerd: dan onthoudt de pagina niets, geen probleem */ } },
+};
+
+/* iconen: kleine lijntekeningen (24x24) */
+const ICONS = {
+  zaal: 'M3 10l2-5h14l2 5M4 10v9h16v-9M9 19v-5h6v5M3 10h18',
+  pass: 'M6 9a6 6 0 1112 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9zM10 20a2 2 0 004 0',
+  keuken: 'M4 12h16v6a2 2 0 01-2 2H6a2 2 0 01-2-2v-6zM2.5 12h19M9 8c0-1.5 1-2.5 3-2.5s3 1 3 2.5M12 3v1',
+  kast: 'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6',
+  bezorger: 'M2 6h11v10H2zM13 9h4l3 3v4h-7M6.5 20a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM16.5 20a1.5 1.5 0 100-3 1.5 1.5 0 000 3z',
+  magazijn: 'M7 18a4 4 0 01-.6-7.95A5.5 5.5 0 0117 8.5 4.5 4.5 0 0117.5 18H7z',
+  phone: 'M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2',
+  screen: 'M3 5h18v11H3zM8 20h8M12 16v4',
+  blocks: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  paint: 'M12 3a9 9 0 100 18c1.4 0 2.2-.9 2.2-2 0-1.4-1.2-1.7-1.2-3 0-1.2 1-2 2.2-2H18a3 3 0 003-3c0-4.4-4-8-9-8z',
+  text: 'M4 6h16M4 12h16M4 18h10',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',
+  door: 'M6 21V4a1 1 0 011-1h10a1 1 0 011 1v17M3 21h18M14 12h.01',
+  book: 'M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4zM5 17a3 3 0 013-3h11',
+  shield: 'M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z',
+  check: 'M5 12.5l4.5 4.5L19 7.5',
+  gear: 'M12 8.5a3.5 3.5 0 100 7 3.5 3.5 0 000-7zM12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1',
+  archive: 'M3 4h18v5H3zM5 9v9a2 2 0 002 2h10a2 2 0 002-2V9M10 13h4',
+  flow: 'M6 4v16M6 8h8a4 4 0 014 4v8M15 17l3 3 3-3',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  arrowDown: 'M12 5v14M6 13l6 6 6-6',
+  swap: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
+};
+const icon = (name, cls) => s('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', class: cls }, s('path', { d: ICONS[name] }));
+const roleName = { blue: 'blauw · wat je ziet', green: 'groen · hersenen', orange: 'oranje · buitenwereld', grey: 'grijs · gereedschap' };
+
+/* rijke tekst: **vet**, `code` en [[term|uitleg]] */
+function rich(text) {
+  const f = document.createDocumentFragment();
+  const re = /\*\*([^*]+)\*\*|`([^`]+)`|\[\[([^\]|]+)\|([^\]]+)\]\]/g;
+  let last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) f.appendChild(document.createTextNode(text.slice(last, m.index)));
+    if (m[1] != null) f.appendChild(h('strong', null, m[1]));
+    else if (m[2] != null) f.appendChild(h('code', { class: 'ic' }, m[2]));
+    else f.appendChild(h('span', { class: 'term', tabindex: '0', 'data-tip': m[4] }, m[3]));
+    last = re.lastIndex;
+  }
+  if (last < text.length) f.appendChild(document.createTextNode(text.slice(last)));
+  return f;
+}
+const para = (t) => h('p', null, rich(t));
+
+/* uitleg bij onderstreepte woorden: één zwevend vakje */
+const tipEl = h('div', { id: 'tip', role: 'tooltip', hidden: true });
+document.body.appendChild(tipEl);
+function showTip(t) {
+  tipEl.textContent = t.getAttribute('data-tip');
+  tipEl.hidden = false;
+  const r = t.getBoundingClientRect(), w = tipEl.offsetWidth, hh = tipEl.offsetHeight;
+  const left = Math.max(12, Math.min(innerWidth - w - 12, r.left + r.width / 2 - w / 2));
+  const top = r.top - hh - 10 > 8 ? r.top - hh - 10 : r.bottom + 10;
+  tipEl.style.left = left + 'px'; tipEl.style.top = top + 'px';
+}
+const hideTip = () => { tipEl.hidden = true; };
+document.addEventListener('pointerover', (e) => { const t = e.target.closest && e.target.closest('.term'); if (t) showTip(t); });
+document.addEventListener('pointerout', (e) => { if (e.target.closest && e.target.closest('.term')) hideTip(); });
+document.addEventListener('focusin', (e) => { const t = e.target.closest && e.target.closest('.term'); if (t) showTip(t); });
+document.addEventListener('focusout', hideTip);
+document.addEventListener('click', (e) => { const t = e.target.closest && e.target.closest('.term'); if (t) showTip(t); else hideTip(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') hideTip(); });
+addEventListener('scroll', hideTip, { passive: true });
+
+/* kopieerknop (de klembordtoegang kan geweigerd worden: dan selecteren we de tekst) */
+function copyBtn(text, label = 'Kopieer') {
+  const b = h('button', { class: 'mini', type: 'button', 'aria-label': label + ': ' + text }, label);
+  b.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = 'Gekopieerd'; }
+    catch { b.textContent = 'Selecteer zelf'; }
+    setTimeout(() => { b.textContent = label; }, 1600);
+  });
+  return b;
+}
+document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', async () => {
+  const old = b.textContent;
+  try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Gekopieerd'; } catch { b.textContent = 'Typ over'; }
+  setTimeout(() => { b.textContent = old; }, 1600);
+}));
+
+/* ---------- code tonen met uitleg-bellen ---------- */
+const JS_KW = new Set('const let var function return if else for of in while await async import from export default new throw try catch class true false null undefined typeof instanceof continue break switch case this'.split(' '));
+const SQL_KW = new Set('alter table enable force row level security create policy for to using with check on insert select update if exists drop public authenticated'.split(' '));
+function highlight(line, lang) {
+  const f = document.createDocumentFragment();
+  if (lang === 'js' && /^\s*(\/\*\*|\*\/|\*(\s|$))/.test(line)) { f.appendChild(h('span', { class: 'tk-c' }, line)); return f; }
+  const re = lang === 'sql'
+    ? /(--.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*")|(\b\d+\b)|([A-Za-z_][\w]*)/g
+    : /(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_$][\w$]*)/g;
+  const kw = lang === 'sql' ? SQL_KW : JS_KW;
+  let last = 0, m;
+  while ((m = re.exec(line))) {
+    if (m.index > last) f.appendChild(document.createTextNode(line.slice(last, m.index)));
+    let cls = null;
+    if (m[1]) cls = 'tk-c'; else if (m[2]) cls = 'tk-s'; else if (m[3]) cls = 'tk-n';
+    else if (kw.has(lang === 'sql' ? m[4].toLowerCase() : m[4])) cls = 'tk-k';
+    else if (line[re.lastIndex] === '(') cls = 'tk-f';
+    f.appendChild(cls ? h('span', { class: cls }, m[0]) : document.createTextNode(m[0]));
+    last = re.lastIndex;
+  }
+  if (last < line.length) f.appendChild(document.createTextNode(line.slice(last)));
+  return f;
+}
+function codeBlock(id) {
+  const c = CODE[id];
+  if (!c) throw new Error('onbekend fragment ' + id);
+  const body = h('div', { class: 'cb' });
+  let k = 0;
+  for (const r of c.rows) {
+    if (r.gap) { body.appendChild(h('div', { class: 'ln gap', 'aria-hidden': 'true' }, h('span', { class: 'n' }, '⋯'), h('code', null, ''))); continue; }
+    const note = c.notes[r.n];
+    body.appendChild(h('div', { class: 'ln' + (note ? ' hl' : '') }, h('span', { class: 'n' }, String(r.n)), h('code', null, highlight(r.t, c.lang))));
+    if (note) { k += 1; body.appendChild(h('div', { class: 'co' }, h('span', { class: 'cn' }, String(k)), h('span', null, rich(note)))); }
+  }
+  return h('figure', { class: 'code' },
+    h('figcaption', { class: 'cf' }, h('span', { class: 'fp' }, c.file), copyBtn(c.file, 'Kopieer pad')),
+    body);
+}
+
+/* ---------- navigatie ---------- */
+const MODULES = [
+  { id: 'grote-plaatje', n: 1, c: 'blue', title: 'Het grote plaatje', blurb: 'Een restaurant als metafoor, en daaronder de echte architectuur: klik op elk blok.', time: '± 5 min' },
+  { id: 'volg-het-pakketje', n: 2, c: 'green', title: 'Volg het pakketje', blurb: 'Eén tik op een vinkje, stap voor stap door de code, tot op een tweede telefoon.', time: '± 10 min' },
+  { id: 'stadskaart', n: 3, c: 'orange', title: 'De stadskaart', blurb: 'De mappen als wijken: waar je moet zijn voor een knop, een regel of een kapotte API-call.', time: '± 5 min' },
+  { id: 'patronen', n: 4, c: 'grey', title: 'Vijf patronen', blurb: 'De slimme trucs achter de code, met kleine proefjes om zelf mee te spelen.', time: '± 8 min' },
+];
+const seen = new Set((safeStore.get('hb-guide-seen') || '').split(',').filter(Boolean));
+const tabs = $('#tabs');
+MODULES.forEach((m) => tabs.appendChild(h('a', { class: 'tab', href: '#' + m.id, 'data-id': m.id }, h('b', null, String(m.n)), m.title)));
+$('#modcards').append(...MODULES.map((m) => h('a', { class: 'card mc role-' + m.c, href: '#' + m.id }, h('span', { class: 'num' }, '0' + m.n), h('h3', null, m.title), h('p', null, m.blurb), h('span', { class: 'go' }, m.time + ' · start →'))));
+$('#heroTags').append(...['Vanilla JavaScript', 'PWA: installeerbaar en offline', 'Offline-first sync naar Supabase', 'Android-schil (Capacitor)', COUNTS.files + ' bestanden in git'].map((t) => h('span', { class: 'tag' }, t)));
+$('#fBranch').textContent = COUNTS.branch; $('#fCommit').textContent = COUNTS.commit;
+
+const inited = {};
+function route() {
+  const raw = (location.hash || '#start').slice(1);
+  const id = raw === 'start' || MODULES.some((m) => m.id === raw) ? raw : 'start';
+  document.querySelectorAll('.view').forEach((v) => { v.hidden = v.id !== 'v-' + id; });
+  document.querySelectorAll('.tab').forEach((t) => { if (t.dataset.id === id) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+  if (id !== 'start') { seen.add(id); safeStore.set('hb-guide-seen', [...seen].join(',')); }
+  if (!inited[id] && INIT[id]) { INIT[id](); inited[id] = true; }
+  document.title = (id === 'start' ? '' : (MODULES.find((m) => m.id === id).title + ' · ')) + 'Habit Builder Onboarding';
+  if (route.first) window.scrollTo(0, 0);
+  route.first = true;
+  hideTip();
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('seen', seen.has(t.dataset.id) && t.dataset.id !== id));
+}
+addEventListener('hashchange', route);
+
+/* thema: licht, donker of volgen van het systeem */
+const themeBtn = $('#themeBtn');
+const prefersDark = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(mode) {
+  if (mode === 'light' || mode === 'dark') document.documentElement.setAttribute('data-theme', mode); else document.documentElement.removeAttribute('data-theme');
+  const dark = mode === 'dark' || (mode !== 'light' && prefersDark.matches);
+  $('#themeLbl').textContent = dark ? 'Donker' : 'Licht';
+}
+let themeMode = safeStore.get('hb-guide-theme') || 'system';
+applyTheme(themeMode);
+prefersDark.addEventListener('change', () => applyTheme(themeMode));
+themeBtn.addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark' || (!document.documentElement.hasAttribute('data-theme') && prefersDark.matches);
+  themeMode = dark ? 'light' : 'dark';
+  safeStore.set('hb-guide-theme', themeMode);
+  applyTheme(themeMode);
+});
+
+/* =====================================================================================
+   MODULE 1 · het grote plaatje
+   ===================================================================================== */
+const BLOCKS = {
+  zaal: { role: 'blue', rest: 'De zaal', tech: 'UI: schermen en componenten', icon: 'zaal',
+    what: 'Alles wat je ziet en aanraakt: het Vandaag-scherm, de kaartjes met een vinkje, knoppen en dialogen. Elk stukje is een gewone functie die een [[DOM-element|Het DOM is de boom van elementen waaruit een webpagina bestaat: <li>, <button>, enzovoort.]] teruggeeft, gebouwd met de kleine helper `h()`. Alle teksten komen uit één "menukaart": `src/content/nl.js`.',
+    why: 'De zaal weet niets van recepten of magazijnen. Daardoor kun je een knop opnieuw vormgeven of een scherm herschikken zonder dat je per ongeluk de streak-berekening kapotmaakt.',
+    files: [
+      { p: 'src/ui/views/today.js', d: 'Het Vandaag-scherm, het drukste scherm van de app (' + COUNTS.todayLines + ' regels).' },
+      { p: 'src/ui/components/habit-card.js', d: 'Het kaartje met het vinkje. Hier begint module 2.' },
+      { p: 'src/router.js', d: 'Welk scherm hoort bij welk adres na de `#`?' },
+    ] },
+  pass: { role: 'green', rest: 'De pass en de bel', tech: 'State: gedeelde status en events', icon: 'pass',
+    what: 'Een klein bestand waar iedereen langs komt. Het onthoudt de repository, de instellingen en welke dag het is (`state`), en het heeft een **bel**: `notifyChanged()`. Alle schermen luisteren naar die bel en tekenen zichzelf opnieuw.',
+    why: 'Zonder pass moesten schermen elkaar rechtstreeks waarschuwen: "hé, ik heb iets gewijzigd". Dat wordt snel een kluwen. Nu kent iedereen alleen de bel, en weet niemand van elkaar.',
+    files: [
+      { p: 'src/ui/state.js', d: 'De status en de bel (`notifyChanged`, `onChanged`).' },
+      { p: 'src/ui/live.js', d: '`liveView`: een scherm dat zichzelf ververst als de bel gaat.' },
+      { p: 'src/main.js', d: 'Het opstartbestand: bedraadt alles en kent de routetabel.' },
+    ] },
+  keuken: { role: 'green', rest: 'De keuken', tech: 'Logica: regels en handelingen', icon: 'keuken',
+    what: 'Hier wordt gekookt. Wanneer telt een habit als gedaan? Hoe loopt een streak? Wat staat er vandaag op het menu? Dat zijn [[pure functies|Een pure functie geeft bij dezelfde invoer altijd hetzelfde antwoord en raakt niets buiten zichzelf aan: geen scherm, geen opslag, geen klok.]]: data erin, antwoord eruit. `src/domain` bevat de regels, `src/app` de handelingen die regels en opslag combineren.',
+    why: 'Regels die niets met schermen te maken hebben, zijn supersnel te testen (geen browser nodig). Een test bewaakt zelfs de scheiding: komt er een `window`, `fetch` of `localStorage` in `domain` of `app`, dan wordt de build rood.',
+    files: [
+      { p: 'src/domain/units.js', d: 'Eenheden: een dag, week of maand met een status (gedaan, gemist, open…).' },
+      { p: 'src/domain/streaks.js', d: 'Hoe reeksen en consistentie worden berekend.' },
+      { p: 'src/app/actions.js', d: 'Alle handelingen van de gebruiker, zoals `logCheckIn` en `pauseHabit`.' },
+    ] },
+  kast: { role: 'orange', rest: 'De voorraadkast', tech: 'Lokale data: repository en IndexedDB', icon: 'kast',
+    what: 'Alles wat je invoert, wordt eerst op je eigen apparaat bewaard in [[IndexedDB|De database die elke browser ingebouwd heeft. Gegevens blijven staan, ook als je de pagina sluit of offline bent.]]. De **repository** is de ene deur naar die kast: schermen vragen `listHabits()` of `setCheckIn()` en weten niet hoe het is opgeslagen.',
+    why: 'De kast staat naast de keuken, dus de app werkt zonder internet ("offline-first"). Dankzij die ene deur kan een test een tijdelijke geheugenkast gebruiken, zonder dat er iets in de rest verandert.',
+    files: [
+      { p: 'src/data/repository.js', d: 'De deur: valideert, stempelt, bewaart en schrijft het bonnetje.' },
+      { p: 'src/data/idb-store.js', d: 'De echte kast: IndexedDB in de browser.' },
+      { p: 'src/data/memory-store.js', d: 'De tijdelijke kast voor tests, en als noodoplossing.' },
+    ] },
+  bezorger: { role: 'orange', rest: 'De bezorger met bonnetjes', tech: 'Sync: outbox en sync-motor', icon: 'bezorger',
+    what: 'Elke wijziging schrijft ook een bonnetje in de **outbox** (de wachtrij). De sync-motor brengt die naar de server en haalt wijzigingen van andere apparaten op. Lukt dat niet, dan blijven de bonnetjes gewoon liggen tot het weer kan.',
+    why: 'Synchroniseren is rommelig: het netwerk valt weg, twee telefoons wijzigen tegelijk. Door het in één motor te stoppen die niets van Supabase weet (hij kent alleen `push` en `pull`), blijft het testbaar en vervangbaar.',
+    files: [
+      { p: 'src/data/sync.js', d: 'De motor: push de outbox, pull wat nieuw is, los conflicten op.' },
+      { p: 'src/data/supabase-remote.js', d: 'De adapter naar Supabase: ruim 40 regels.' },
+      { p: 'src/ui/account.js', d: 'Inloggen, en bepalen wanneer er gesynct wordt.' },
+    ] },
+  magazijn: { role: 'orange', rest: 'Het magazijn buiten de stad', tech: 'Supabase: Postgres, inlog en serverfuncties', icon: 'magazijn',
+    what: 'De gedeelde kopie in de cloud: één tabel `records` waarin elk record als [[JSON|Een tekstformaat voor gegevens, bijvoorbeeld {"naam": "Hardlopen"}. Elke taal kan het lezen en schrijven.]] staat, afgeschermd per gebruiker met [[Row Level Security|Regels in de database zelf die bepalen welke rijen jij mag zien of schrijven: alleen je eigen.]]. Daarnaast draaien er twee kleine serverfuncties: herinneringen versturen en een agenda-feed.',
+    why: 'De server is bewust "dom": bewaren en doorgeven. Alle slimme regels draaien op het apparaat. Daardoor werkt de app offline en hoeft de server nooit te weten wat een streak is.',
+    files: [
+      { p: 'supabase/migrations/0001_init.sql', d: 'De tabel `records` en de beveiligingsregels (RLS).' },
+      { p: 'supabase/functions/send-reminders/index.ts', d: 'De ochtendherinnering (pushmeldingen).' },
+      { p: 'supabase/tests/rls-check.mjs', d: 'Een test die bewijst dat gebruiker A niet bij de data van B kan.' },
+    ] },
+  pand: { role: 'grey', rest: 'Het gebouw zelf', tech: 'Verpakking: PWA en Android-schil', icon: 'phone',
+    what: 'Dezelfde website wordt op twee manieren een "echte app". Als [[PWA|Progressive Web App: een website die je kunt installeren en die offline werkt.]] met een [[service worker|Een scriptje dat op de achtergrond bestanden in de cache bewaart, zodat de app ook zonder internet start.]]. En als Android-app: een [[Capacitor|Een gereedschap dat een webpagina in een native Android-app verpakt.]]-schil die dezelfde site toont, plus native extra\'s zoals de widget, meldingen en de telefoonagenda.',
+    why: 'Eén codebase voor web en Android: de logica is nooit gekopieerd. De schil is dun; `capacitor.config.js` wijst gewoon naar de live site.',
+    files: [
+      { p: 'sw.js', d: 'De service worker: één cache per versie, atomair bijwerken.' },
+      { p: 'manifest.webmanifest', d: 'Naam, kleuren en iconen voor installeren.' },
+      { p: 'capacitor.config.js', d: 'Wijst de Android-schil naar de site. Native code staat in `android/`.' },
+    ] },
+};
+const LINKS = {
+  l1: ['bestelling doorgeven', 'een handeling (`actions.js`)'],
+  l2: ['ingrediënten pakken', 'lezen en schrijven via de repository'],
+  l3: ['bonnetje in de wachtrij', 'de outbox'],
+  up: ['internet, als het kan', 'push en pull'],
+};
+function initGrote() {
+  let lang = 'rest', current = 'zaal';
+  const dg = $('#dg'), info = $('#info');
+  const blk = (id, extra) => {
+    const b = BLOCKS[id];
+    const el = h('button', { type: 'button', class: 'blk role-' + b.role + ' b-' + id + (extra ? ' ' + extra : ''), 'data-id': id, 'aria-pressed': 'false' },
+      h('span', { class: 'ico' }, icon(b.icon)), h('strong', null, ''), h('small', null, ''));
+    el.addEventListener('click', () => select(id, true));
+    return el;
+  };
+  const link = (cls, arrowName) => h('div', { class: 'lnk ' + cls }, icon(arrowName), h('span', { 'data-l': cls }, ''));
+  const phoneBtn = h('button', { type: 'button', class: 'phonelabel', 'data-id': 'pand', 'aria-pressed': 'false' }, icon('phone'), h('span', null, ''));
+  phoneBtn.firstChild.style.cssText = 'width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round';
+  phoneBtn.addEventListener('click', () => select('pand', true));
+  const upl = h('div', { class: 'lnk uplink' }, icon('swap'), h('span', { 'data-l': 'up' }, ''));
+  const cloud = h('div', { class: 'cloud role-orange' }, h('span', { class: 'phonelabel', style: 'pointer-events:none' }, icon('magazijn'), 'De cloud'), blk('magazijn'));
+  cloud.firstChild.firstChild.style.cssText = 'width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round';
+  dg.append(
+    h('div', { class: 'phone' }, phoneBtn,
+      h('div', { class: 'dgrid' }, blk('zaal'), blk('pass'), link('l1', 'arrowDown'), blk('keuken'), link('l2', 'arrowDown'), blk('kast'), link('l3', 'arrowDown'), blk('bezorger'))),
+    upl, cloud);
+
+  function labels() {
+    dg.querySelectorAll('.blk').forEach((el) => {
+      const b = BLOCKS[el.dataset.id];
+      el.children[1].textContent = lang === 'rest' ? b.rest : b.tech;
+      el.children[2].textContent = lang === 'rest' ? b.tech : b.rest;
+    });
+    phoneBtn.lastChild.textContent = lang === 'rest' ? 'Het gebouw (jouw telefoon)' : 'Jouw telefoon: PWA of Android-app';
+    dg.querySelectorAll('[data-l]').forEach((el) => { const [r, t] = LINKS[el.dataset.l]; clear(el).appendChild(rich(lang === 'rest' ? r : t)); });
+  }
+  function select(id, scroll) {
+    current = id;
+    dg.querySelectorAll('[data-id]').forEach((el) => el.setAttribute('aria-pressed', String(el.dataset.id === id)));
+    const b = BLOCKS[id];
+    clear(info);
+    info.className = 'card infocard role-' + b.role + ' fade';
+    info.append(
+      h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, h('span', { class: 'chip' }, roleName[b.role])),
+      h('div', null, h('h3', null, lang === 'rest' ? b.rest : b.tech), h('p', { class: 'sub' }, lang === 'rest' ? 'In code: ' + b.tech : 'In het restaurant: ' + b.rest)),
+      h('section', null, h('h4', null, 'Wat doet dit onderdeel?'), para(b.what)),
+      h('section', null, h('h4', null, 'Waarom staat het los van de rest?'), para(b.why)),
+      h('section', null, h('h4', null, 'De belangrijkste bestanden'),
+        h('ul', { class: 'files' }, b.files.map((f) => h('li', null, h('div', { class: 'fr' }, h('code', null, f.p), copyBtn(f.p, 'Kopieer')), h('span', { class: 'd' }, rich(f.d)))))));
+    if (scroll && matchMedia('(max-width: 960px)').matches) info.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  const setLang = (l) => { lang = l; $('#langRest').setAttribute('aria-pressed', String(l === 'rest')); $('#langTech').setAttribute('aria-pressed', String(l === 'tech')); labels(); select(current, false); };
+  $('#langRest').addEventListener('click', () => setLang('rest'));
+  $('#langTech').addEventListener('click', () => setLang('tech'));
+  labels(); select('zaal', false);
+}
+
+/* =====================================================================================
+   MODULE 2 · volg het pakketje
+   ===================================================================================== */
+const NODES = {
+  zaal: { x: 90, y: 62, role: 'blue', t1: 'Zaal', t2: 'het scherm', icon: 'zaal' },
+  keuken: { x: 270, y: 62, role: 'green', t1: 'Keuken', t2: 'regels en handelingen', icon: 'keuken' },
+  kast: { x: 450, y: 62, role: 'orange', t1: 'Voorraadkast', t2: 'IndexedDB', icon: 'kast' },
+  tel2: { x: 670, y: 62, role: 'blue', t1: 'Tweede telefoon', t2: 'ander toestel', icon: 'phone' },
+  pass: { x: 270, y: 205, role: 'green', t1: 'De pass', t2: 'de bel: notifyChanged', icon: 'pass' },
+  bezorger: { x: 450, y: 205, role: 'orange', t1: 'Bezorger', t2: 'outbox en sync', icon: 'bezorger' },
+  magazijn: { x: 670, y: 205, role: 'orange', t1: 'Magazijn', t2: 'Supabase', icon: 'magazijn' },
+};
+const EDGES = [
+  ['zaal', 'keuken', '', 'handeling'], ['keuken', 'kast', '', 'opslaan'], ['kast', 'bezorger', '', 'bonnetje'],
+  ['bezorger', 'magazijn', '', 'internet'], ['magazijn', 'tel2', '', 'ophalen'],
+  ['zaal', 'pass', 'dash', ''], ['pass', 'bezorger', 'dash', 'sync'],
+];
+const STEPS = [
+  { node: 'zaal', t: 'Je tikt op het vinkje', jargon: 'Een click-event in de browser',
+    w: ['Je tikt op de ronde knop, of op het kaartje zelf. Dat mag ook, want een groot vlak raak je makkelijker dan een klein rondje. Het kaartje is een gewone `<li>` die de functie `habitCard()` bouwt.', 'Beide wegen komen bij dezelfde functie uit: `onToggle(entry)`, "wissel dit vinkje om". Een **entry** is één regel van de lijst van vandaag: de habit en of hij al gedaan is.'],
+    code: ['s1'], tip: ['Waarom twee manieren?', 'Dat is gebruiksgemak, geen extra logica. Beide eindigen in dezelfde functie. Zo hoef je een regel maar één keer te schrijven.'] },
+  { node: 'zaal', t: 'De handler kiest: afvinken of terugdraaien', jargon: 'Een event handler is de functie die op een gebeurtenis reageert',
+    w: ['`toggle(entry)` kijkt wat de kaart nu is. Staat hij open? Dan wordt het een **afvinkactie**. Is hij al gedaan? Dan wordt het **terugdraaien**.', 'Merk op dat de handler zelf niets slims doet. Hij kiest een handeling en geeft die door aan `perform()`. De echte regels wonen verderop.'],
+    code: ['s2'], tip: ['Dun houden', 'Een handler hoort kort te zijn. Zodra er regels in komen, verhuis je ze naar `app` of `domain`, waar je ze zonder browser kunt testen.'] },
+  { node: 'keuken', t: 'De handeling: regel toepassen, dan opslaan', jargon: 'Een "service-achtige" functie die regels en opslag combineert',
+    w: ['`logCheckIn` staat in `src/app/actions.js`, de keuken. Hij doet drie dingen: de regel controleren, onthouden wat er stond en opslaan.', 'Het resultaat is geen "gelukt", maar een object met een **undo**-functie. Daarmee kan de toast later "Ongedaan maken" aanbieden zonder dat het scherm iets van de data hoeft te weten.'],
+    code: ['s3'], tip: ['Voor de nieuwsgierigen', 'Open `src/app/actions.js`. Bijna elke functie daar heeft dezelfde vorm: regel, opslaan, `{ undo }` teruggeven.'] },
+  { node: 'keuken', t: 'De poortwachter: mag dit wel?', jargon: 'Een "pure functie": alleen rekenen',
+    w: ['`canBackfill` beantwoordt één vraag: mag je voor deze datum nog een vinkje zetten? Antwoord: vandaag of tot **14 dagen terug**, nooit in de toekomst.', 'Er is geen klok, geen scherm en geen database nodig: twee datums erin, ja of nee eruit. Daarom is dit in een paar regels te testen. Speel er hieronder mee.'],
+    code: ['s4', 's4b'], demo: 'backfill' },
+  { node: 'kast', t: 'De repository controleert het record', jargon: 'Validatie: kijken of de gegevens kloppen vóór je opslaat',
+    w: ['Nu is de data bij de voorraadkast aangekomen. De repository is de **portier**: heeft het record een habit-id, een geldige datum en een bekende status? Zo niet, dan gaat er niets naar binnen.', 'Let op regel 140: het id is `habitId|datum`. Er bestaat dus precies één check-in per habit per dag. Opnieuw afvinken overschrijft in plaats van dubbel op te slaan.'],
+    code: ['s5'], tip: ['Waarom hier controleren?', 'Ook als een bug in een scherm rare data stuurt, houdt de repository de kast schoon. Dat is een tweede vangnet na de regels in de keuken.'] },
+  { node: 'kast', t: 'Twee schrijfacties: het record én een bonnetje', jargon: 'Outbox: de wachtrij met wijzigingen die nog naar de server moeten',
+    w: ['`upsert` ("insert of update") doet twee dingen die altijd samengaan. Het record gaat de kast in, en er komt een **bonnetje** in de outbox: "dit record is veranderd, stuur het later naar de server".', 'Daaronder zie je de echte opslag: `store.put` schrijft in IndexedDB. Pas als de transactie klaar is, ben je veilig, ook zonder internet. Kijk rechts maar: het record is er, en het bonnetje ook.'],
+    code: ['s6a', 's6b'], tip: ['De kern van offline-first', 'Eerst lokaal bewaren, dan pas praten met de server. Daardoor voelt de app direct aan, en gaat er niets verloren als het netwerk wegvalt.'] },
+  { node: 'pass', t: 'De bel gaat', jargon: 'Een event: een berichtje dat meerdere luisteraars tegelijk kunnen ontvangen',
+    w: ['De handeling is klaar. `perform()` roept `notifyChanged()` aan: één regel die een event verstuurt. Dat is de **bel op de pass**.', 'Wie luistert? Het scherm (om opnieuw te tekenen), de bezorger (om te syncen), de prestaties ("verdiend?"), de herinneringen, de vriendenpunten en de widget. Ze kennen elkaar niet. Ze kennen alleen de bel.'],
+    code: ['s7a', 's7b', 's7c1', 's7c2', 's7c3'], tip: ['Ontdek zelf', 'Zoek in de repo alle luisteraars: `git grep -n "onChanged("`. Je ziet hoe één gebeurtenis veel dingen in gang zet.'] },
+  { node: 'zaal', t: 'Het scherm leest alles opnieuw en tekent', jargon: 'Een "view-model": data die klaargemaakt is voor één scherm',
+    w: ['Het Vandaag-scherm is een **liveView**: zodra de bel gaat, doet hij `load()` en `render()` opnieuw. `load()` vraagt een momentopname van alle data en laat `buildDayView` daar de lijsten van maken.', 'Diep in de keuken ziet `buildToday` dat er voor vandaag een check-in is, en zet `loggedToday` op "done". Terug in de zaal kleurt het kaartje groen. Je ziet het vinkje, en daaronder de toast met **Ongedaan maken**.'],
+    code: ['s8a', 's8b', 's8c'], tip: ['Waarom alles opnieuw tekenen?', 'Het is simpeler en betrouwbaarder dan elk detail bijwerken. Het scherm is altijd een afspiegeling van de data. De data is de waarheid.'] },
+  { node: 'bezorger', t: 'De bezorger komt langs, na anderhalve seconde', jargon: 'Debounce: even wachten zodat meerdere acties één keer tellen',
+    w: ['De luisteraar uit stap 7 plant een sync, maar met 1,5 seconde vertraging. Tik je snel op drie vinkjes, dan is het één bezorgronde in plaats van drie.', 'De sync-motor pakt de bonnetjes uit de outbox, zoekt de echte records erbij en verstuurt ze. **Pas na een geslaagde verzending** verdwijnt het bonnetje. Zet de **vliegtuigmodus** hierboven aan om te zien wat er anders gebeurt.'],
+    code: ['s9a', 's9b'], offline: { w: 'Offline: `navigator.onLine` is onwaar, dus `syncNow()` doet niets. Geen foutmelding, geen verlies. Het bonnetje blijft in de outbox. Je app werkt ondertussen gewoon door: alles wat je tot nu toe zag, gebeurde lokaal.', code: ['off1'] } },
+  { node: 'magazijn', t: 'Over het internet naar Supabase', jargon: 'Een upsert: invoegen, of overschrijven als het al bestaat',
+    w: ['`supabase-remote.js` is de enige plek die weet dat dit Supabase is. De rest van de app praat met een "remote" die `push` en `pull` kan. Elke rij gaat naar de tabel `records` als `upsert`.', 'En dan wordt het record bewaard, **maar alleen van jou**. De beveiliging zit in de database zelf (Row Level Security), niet in de app.'],
+    code: ['s10a', 's10b'], demo: 'row', tip: ['Eén tabel voor alles', 'Habits, check-ins, pauzes: allemaal rijen in dezelfde tabel, met de naam van de collectie als kolom en het record als JSON. Dat maakt migraties veel simpeler.'],
+    offline: { w: 'Offline: deze stap wacht. Zodra de browser een `online`-event krijgt, start de bezorger alsnog. Het record staat intussen veilig lokaal.', code: ['off2'] } },
+  { node: 'tel2', t: 'Terug op een scherm: je andere telefoon', jargon: 'Pull: alles ophalen wat nieuwer is dan wat je al hebt',
+    w: ['Je andere telefoon vraagt bij zijn volgende sync: geef alles nieuwer dan mijn `cursor`. Het record komt binnen, wordt in de eigen IndexedDB gezet, en `reloadSettings()` roept **weer de bel** aan.', 'Zo sluit het rondje. Dezelfde bel die op de eerste telefoon het vinkje liet verschijnen, laat het nu op de tweede verschijnen. Je hebt de hele reis gezien.'],
+    code: ['s11a', 's11b', 's11c'], tip: ['Opdracht', 'Zoek zelf hoe het vinkje voor **een teller** (zoals "glas water") wordt opgeslagen: begin bij `adjustCounter` in `src/app/actions.js` en volg dezelfde route.'],
+    offline: { w: 'Offline: er komt niets bij de tweede telefoon aan zolang de eerste niet gesynct heeft. Daarom is een "laatst gesynct"-tijdstip zichtbaar in de instellingen van de app.', code: [] } },
+];
+function initPakketje() {
+  let step = 0, playing = null;
+  const map = $('#map'), dots = $('#dots'), stepEl = $('#step'), where = $('#where'), off = $('#offline');
+  // kaart tekenen
+  const defs = s('defs', null, s('marker', { id: 'arr', viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, s('path', { d: 'M0 1l8 4-8 4z' })));
+  map.appendChild(defs);
+  const edge = (a, b, cls, label) => {
+    const A = NODES[a], B = NODES[b];
+    const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy);
+    const rx = 62, ry = 30;
+    const k = Math.min(Math.abs(dx) > 0 ? rx / Math.abs(dx) : 9, Math.abs(dy) > 0 ? ry / Math.abs(dy) : 9);
+    const x1 = A.x + dx * k, y1 = A.y + dy * k, x2 = B.x - dx * k, y2 = B.y - dy * k;
+    const g = s('g', null, s('line', { class: 'edge ' + cls, x1, y1, x2, y2, 'marker-end': 'url(#arr)' }));
+    if (label) g.appendChild(s('text', { class: 'elabel', x: (x1 + x2) / 2, y: (y1 + y2) / 2 - 6 }, label));
+    return g;
+  };
+  EDGES.forEach(([a, b, c, l]) => map.appendChild(edge(a, b, c, l)));
+  const nodeEls = {};
+  for (const [id, n] of Object.entries(NODES)) {
+    const g = s('g', { class: 'nd role-' + n.role, transform: `translate(${n.x - 62} ${n.y - 30})` },
+      s('rect', { width: 124, height: 60, rx: 14 }),
+      s('text', { class: 't1', x: 62, y: 26 }, n.t1), s('text', { class: 't2', x: 62, y: 44 }, n.t2));
+    nodeEls[id] = g; map.appendChild(g);
+  }
+  const packet = s('g', { class: 'packet', style: `transform: translate(${NODES.zaal.x}px, ${NODES.zaal.y - 44}px)` },
+    s('circle', { class: 'pulse', r: 14 }), s('circle', { class: 'ring', r: 14 }), s('path', { d: 'M-6 0.5l4 4 8-8' }));
+  map.appendChild(packet);
+
+  // stappen
+  const dotEls = STEPS.map((st, i) => {
+    const d = h('button', { type: 'button', class: 'dot role-' + NODES[st.node].role, 'aria-label': 'Stap ' + (i + 1) + ': ' + st.t }, String(i + 1));
+    d.addEventListener('click', () => { stop(); go(i); });
+    dots.appendChild(d); return d;
+  });
+
+  // "wat zit waar"-paneel
+  const storeBox = (cls, title, role) => { const b = h('div', { class: 'store role-' + role }, h('div', { class: 'sh' }, title), h('div', { class: 'rows' })); b.id = 'st-' + cls; return b; };
+  const hcard = h('div', { class: 'hcard' }, h('span', { class: 'hi' }, 'H'), h('span', { class: 'hn' }, 'Hardlopen', h('small', null, 'vandaag')), h('span', { class: 'chk' }, s('svg', { viewBox: '0 0 24 24' }, s('path', { d: ICONS.check }))));
+  const toast = h('div', { class: 'toastmini', style: 'opacity:0' }, h('span', null, 'Hardlopen gedaan'), h('u', null, 'Ongedaan maken'));
+  const phone = storeBox('idb', 'Deze telefoon · IndexedDB', 'orange'), outbox = storeBox('out', 'Wachtrij · outbox', 'orange'), server = storeBox('srv', 'Supabase · tabel records', 'orange'), phone2 = storeBox('idb2', 'Tweede telefoon · IndexedDB', 'blue');
+  where.append(h('h4', null, 'Wat zit waar? (voorbeeldwaarden)'), h('div', { class: 'screen' }, hcard, toast), phone, outbox, server, phone2);
+  const rowsOf = (box) => box.querySelector('.rows');
+  function fillBox(box, rows) {
+    const el = rowsOf(box), key = rows.join('|');
+    if (el.dataset.k === key) return;
+    el.dataset.k = key; clear(el);
+    if (rows.length === 0) el.appendChild(h('span', { class: 'empty' }, 'nog leeg'));
+    rows.forEach((r) => el.appendChild(h('div', { class: 'row' }, r)));
+    box.classList.add('flash'); setTimeout(() => box.classList.remove('flash'), 600);
+  }
+  const REC = 'checkIns · <habit-id>|2026-11-19';
+  function refreshWhere(i, offline) {
+    const n = i + 1;
+    hcard.classList.toggle('done', n >= 8);
+    if (n === 8) { hcard.classList.add('tapping'); setTimeout(() => hcard.classList.remove('tapping'), 600); }
+    toast.style.opacity = n === 8 ? '1' : '0';
+    fillBox(phone, n >= 6 ? ['checkIns · status: "done"'] : []);
+    const sent = !offline && n >= 10;
+    fillBox(outbox, n >= 6 && !sent ? [REC] : []);
+    fillBox(server, sent ? [REC + ' · seq 4812'] : []);
+    fillBox(phone2, !offline && n >= 11 ? ['checkIns · status: "done"'] : []);
+  }
+
+  function renderStep() {
+    const st = STEPS[step], off_ = off.checked && step >= 8;
+    const role = NODES[st.node].role;
+    clear(stepEl);
+    stepEl.className = 'card stepcard role-' + role + ' fade';
+    const returning = [6, 7, 10].includes(step);
+    stepEl.append(
+      h('div', { class: 'stephead' }, h('span', { class: 'n' }, 'Stap ' + (step + 1) + ' van ' + STEPS.length), h('span', { class: 'chip' }, NODES[st.node].t1 + ' · ' + roleName[role].split(' · ')[0]), h('span', { class: 'dir' }, returning ? 'terug naar boven ↑' : 'op weg naar de data ↓')),
+      h('h3', null, st.t),
+      h('p', { class: 'hint' }, st.jargon),
+      h('div', { class: 'what' }, st.w.map(para)));
+    if (off_ && st.offline) {
+      stepEl.append(h('div', { class: 'tip warn' }, h('b', null, 'Vliegtuigmodus aan. '), rich(st.offline.w)));
+      const ids = step === 8 ? [...st.offline.code, ...st.code] : st.offline.code; // bij de bezorger blijft ook het gewone fragment staan
+      if (ids.length) stepEl.append(h('div', { class: 'codes' }, ids.map(codeBlock)));
+    } else {
+      stepEl.append(h('div', { class: 'codes' }, st.code.map(codeBlock)));
+    }
+    if (st.demo === 'backfill') stepEl.append(backfillDemo());
+    if (st.demo === 'row') stepEl.append(rowDemo());
+    if (st.tip) stepEl.append(h('div', { class: 'tip' }, h('b', null, st.tip[0] + ' '), rich(st.tip[1])));
+    if (step === STEPS.length - 1) stepEl.append(h('div', { class: 'tip' }, h('b', null, 'Samengevat: '), rich('zaal → keuken → kast → bel → zaal, en ondertussen bezorger → magazijn → bel op het andere toestel. Dat zijn precies de blokken uit module 1.')));
+  }
+  function go(i) {
+    step = Math.max(0, Math.min(STEPS.length - 1, i));
+    const st = STEPS[step], n = NODES[st.node];
+    nodeEls && Object.entries(nodeEls).forEach(([id, g]) => g.classList.toggle('on', id === st.node));
+    const offlineHere = off.checked && step >= 9;
+    const target = offlineHere ? NODES.bezorger : n;
+    packet.style.transform = `translate(${target.x}px, ${target.y - 44}px)`;
+    packet.style.setProperty('--c', `var(--${target === NODES.bezorger ? 'orange' : n.role})`);
+    packet.querySelectorAll('.ring').forEach((r) => { r.style.stroke = 'var(--c)'; });
+    nodeEls.bezorger.classList.toggle('on', st.node === 'bezorger' || offlineHere);
+    if (offlineHere) nodeEls[st.node].classList.remove('on');
+    dotEls.forEach((d, k) => { if (k === step) d.setAttribute('aria-current', 'step'); else d.removeAttribute('aria-current'); d.classList.toggle('past', k < step); });
+    $('#prev').disabled = step === 0; $('#next').disabled = step === STEPS.length - 1;
+    renderStep(); refreshWhere(step, off.checked);
+  }
+  function stop() { if (playing) { clearInterval(playing); playing = null; } }
+  $('#prev').addEventListener('click', () => { stop(); go(step - 1); });
+  $('#next').addEventListener('click', () => { stop(); go(step + 1); });
+  off.addEventListener('change', () => go(step));
+  document.addEventListener('keydown', (e) => {
+    if ($('#v-volg-het-pakketje').hidden || /INPUT|TEXTAREA/.test((e.target.tagName || ''))) return;
+    if (e.key === 'ArrowRight') { stop(); go(step + 1); } else if (e.key === 'ArrowLeft') { stop(); go(step - 1); }
+  });
+  go(0);
+}
+
+function backfillDemo() {
+  const slider = h('input', { type: 'range', id: 'bfSlider', min: -20, max: 3, value: -3, 'aria-label': 'Datum ten opzichte van vandaag, in dagen' });
+  const out = h('div', null), verdict = h('span', { class: 'verdict' }, '');
+  const upd = () => {
+    const d = Number(slider.value), age = -d, ok = age >= 0 && age <= 14;
+    clear(out).appendChild(h('div', null, h('span', { class: 'mono' }, 'date = ' + (d === 0 ? 'vandaag' : d < 0 ? Math.abs(d) + ' dagen geleden' : 'over ' + d + ' dagen')), '  →  ', h('span', { class: 'mono' }, 'age = ' + age + '  →  age >= 0 && age <= 14')));
+    verdict.className = 'verdict ' + (ok ? 'ok' : 'no');
+    verdict.textContent = ok ? 'true · het vinkje wordt opgeslagen' : 'false · RuleError("backfill_window"), toast "te ver terug"';
+  };
+  slider.addEventListener('input', upd); upd();
+  return h('div', { class: 'demo' }, h('h4', null, 'Probeer zelf: mag dit vinkje nog?'), slider, out, verdict, h('span', { class: 'hint' }, 'Een eigen, vereenvoudigde kopie van `canBackfill`, met dezelfde grens van 14 dagen.'.replace(/`/g, '')));
+}
+function rowDemo() {
+  const obj = h('pre', { class: 'mono', style: 'margin:0;font-size:.8rem;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink2)' },
+    'tabel public.records\n' +
+    '  user_id     jouw account-id (zet Supabase zelf)\n' +
+    '  collection  "checkIns"\n' +
+    '  id          "<habit-id>|2026-11-19"\n' +
+    '  data        { "status": "done", "date": "2026-11-19", "note": null, ... }\n' +
+    '  deleted_at  null\n' +
+    '  seq         de server telt dit zelf op, bij elke schrijfactie');
+  return h('div', { class: 'demo' }, h('h4', null, 'Zo ziet de rij eruit (illustratie)'), obj);
+}
+
+/* =====================================================================================
+   MODULE 3 · stadskaart
+   ===================================================================================== */
+const HOODS = [
+  { role: 'blue', name: 'Het Plein', sub: 'Wat de gebruiker ziet' },
+  { role: 'green', name: 'De Denktank', sub: 'Hersenen: regels, handelingen en de bel' },
+  { role: 'orange', name: 'De Haven', sub: 'Contact met de buitenwereld: opslag, server, apparaat' },
+  { role: 'grey', name: 'Het Industrieterrein', sub: 'Gereedschap, tests en papierwerk' },
+];
+const BUILDINGS = [
+  { id: 'views', hood: 'blue', icon: 'screen', name: 'De schermen', path: 'src/ui/views/', n: COUNTS.views,
+    hier: ['een hele pagina wilt aanpassen: Vandaag, Habits, Instellingen', 'een nieuw scherm toevoegt (vergeet de route in `main.js` niet)'],
+    files: [['today.js', 'Vandaag, de grootste en drukste'], ['habits.js', 'de lijst met al je habits'], ['habit-detail.js', 'het detailscherm van één habit'], ['settings.js', 'instellingen, in groepen'], ['welcome.js', 'de eerste kennismaking']] },
+  { id: 'components', hood: 'blue', icon: 'blocks', name: 'De bouwstenen', path: 'src/ui/components/', n: COUNTS.components,
+    hier: ['een knop, kaart, dialoog of toast wilt aanpassen', 'een stukje scherm op meer dan één plek nodig hebt'],
+    files: [['habit-card.js', 'het kaartje met het vinkje'], ['dialog.js', 'de pop-up'], ['toast.js', 'het berichtje onderaan met "Ongedaan maken"'], ['week-planner.js', 'de wekenplanner'], ['ring.js', 'de voortgangsring']] },
+  { id: 'styles', hood: 'blue', icon: 'paint', name: 'Verf en stoffering', path: 'styles/', n: null,
+    hier: ['kleuren, afstanden of lettergroottes wilt wijzigen (`tokens.css`)', 'een thema aanpast (`styles/themes/`)', 'iets op tablet of desktop anders moet zijn (`layout.css`)'],
+    files: [['tokens.css', 'de ontwerpkeuzes als variabelen'], ['themes/', 'kleuren per thema'], ['components/', 'CSS per bouwsteen'], ['layout.css', 'indeling voor grotere schermen']] },
+  { id: 'content', hood: 'blue', icon: 'text', name: 'De menukaart', path: 'src/content/', n: null,
+    hier: ['een tekst, tip of prestatie-omschrijving wilt aanpassen: alle Nederlandse tekst staat in `nl.js`', 'ooit een tweede taal wilt toevoegen: dat wordt een tweede bestand met dezelfde sleutels'],
+    files: [['nl.js', 'alle zichtbare teksten'], ['achievements.js', 'de prestaties'], ['templates.js', 'startvoorbeelden voor habits'], ['icon-set.js', 'de iconen van habits']] },
+  { id: 'assets', hood: 'blue', icon: 'image', name: 'Beeld en letter', path: 'fonts/ · icons/ · themes/', n: null,
+    hier: ['een icoon of illustratie vervangt (`npm run icons:build`)', 'het app-icoon of het lettertype wilt wijzigen'],
+    files: [['icons/set.svg', 'één set iconen voor alle thema\'s'], ['fonts/', 'lettertypen lokaal, geen externe download'], ['themes/', 'illustraties per thema']] },
+  { id: 'entry', hood: 'blue', icon: 'door', name: 'De ingang', path: 'index.html · src/main.js · src/router.js', n: null,
+    hier: ['wilt weten wat er gebeurt bij het opstarten', 'een route (pagina-adres) toevoegt', 'de onderste navigatie wijzigt (`NAV` in `main.js`)'],
+    files: [['index.html', 'de lege schil waar alles in komt'], ['src/main.js', 'bedraadt alles en kent de routetabel'], ['src/router.js', 'de router met `#`-adressen']] },
+
+  { id: 'pass', hood: 'green', icon: 'pass', name: 'De pass', path: 'src/ui/state.js · live.js · dom.js', n: null,
+    hier: ['wilt weten waarom een scherm zichzelf ververst', 'een nieuwe luisteraar voor wijzigingen toevoegt', 'iets met de huidige dag of instellingen doet'],
+    files: [['state.js', 'status en de bel (`notifyChanged`)'], ['live.js', '`liveView`: ververst zichzelf'], ['dom.js', 'de bouwer `h()` en `fill()`'], ['account.js', 'inloggen en synchronisatie aan/uit']] },
+  { id: 'domain', hood: 'green', icon: 'book', name: 'Het regelboek', path: 'src/domain/', n: COUNTS.domain,
+    hier: ['een regel verandert: wat telt als gedaan, hoe een streak werkt', 'een bug in een berekening zoekt (tests staan in `tests/domain/`)'],
+    files: [['units.js', 'dag-, week- en maandeenheden en hun status'], ['streaks.js', 'reeksen en consistentie'], ['rules.js', 'kleine regels, zoals 14 dagen terug'], ['today.js', 'wat er vandaag op het menu staat'], ['achievements.js', 'wanneer verdien je een prestatie']] },
+  { id: 'app', hood: 'green', icon: 'flow', name: 'De souschefs', path: 'src/app/', n: COUNTS.app,
+    hier: ['een handeling van de gebruiker wijzigt (`actions.js`)', 'een scherm wilt samenstellen uit data (`day-view.js`)', 'punten of een planning anders wilt berekenen'],
+    files: [['actions.js', 'regel toepassen, opslaan, `undo` teruggeven'], ['day-view.js', 'de lijsten voor het Vandaag-scherm'], ['score.js', 'punten voor de ranglijst'], ['week-plan.js', 'het weekplan']] },
+
+  { id: 'data', hood: 'orange', icon: 'kast', name: 'Voorraadkast en bezorger', path: 'src/data/', n: COUNTS.data,
+    hier: ['data niet (goed) wordt opgeslagen', 'synchroniseren hapert of een API-call faalt', 'een nieuw soort record wilt bewaren (ook in `DATA_COLLECTIONS`)'],
+    files: [['repository.js', 'de ene deur naar de opslag'], ['idb-store.js', 'IndexedDB'], ['sync.js', 'de sync-motor met outbox'], ['supabase-remote.js', 'praat met Supabase'], ['auth.js', 'inloggen met Google of e-mailcode']] },
+  { id: 'supabase', hood: 'orange', icon: 'magazijn', name: 'Het magazijn', path: 'supabase/', n: null,
+    hier: ['een tabel, kolom of beveiligingsregel wilt wijzigen (schrijf dan een **nieuwe** migratie)', 'de ochtendherinnering aanpast (`functions/send-reminders`)', 'wilt bewijzen dat A niet bij de data van B kan (`tests/rls-check.mjs`)'],
+    files: [['migrations/', COUNTS.migrations + ' SQL-migraties, op volgorde'], ['functions/send-reminders/', 'pushherinneringen'], ['functions/calendar-feed/', 'agenda-feed voor je eigen agenda'], ['tests/rls-check.mjs', 'controle van de beveiliging']] },
+  { id: 'pwa', hood: 'orange', icon: 'shield', name: 'Het nachtslot', path: 'sw.js · manifest.webmanifest · src/pwa.js', n: null,
+    hier: ['het offline gedrag of de cache wilt wijzigen', 'de naam of het icoon van de geïnstalleerde app wilt aanpassen', 'bij een update-banner wilt zien hoe een nieuwe versie binnenkomt'],
+    files: [['sw.js', 'de service worker (sjabloon; `npm run stage` vult hem in)'], ['manifest.webmanifest', 'installeren op een beginscherm'], ['src/pwa.js', 'registratie en updates']] },
+  { id: 'android', hood: 'orange', icon: 'phone', name: 'De Android-schil', path: 'android/ · capacitor.config.js · src/native.js', n: null,
+    hier: ['aan de widget, de telefoonagenda of pushmeldingen werkt', 'een native (Java) stukje nodig hebt', 'de Android-build wilt begrijpen (`docs/ANDROID-APP.md`)'],
+    files: [['android/app/src/main/java/…/MainActivity.java', 'het startpunt'], ['…/widget/HabitWidgetProvider.java', 'de widget voor Vandaag'], ['…/calendar/DeviceCalendarPlugin.java', 'agenda van de telefoon'], ['capacitor.config.js', 'wijst naar de live site']] },
+
+  { id: 'tests', hood: 'grey', icon: 'check', name: 'De proefkeuken', path: 'tests/', n: COUNTS.tests,
+    hier: ['een bug fixt: schrijf eerst een test die faalt', 'wilt weten hoe iets bedoeld is: tests lezen als voorbeeldgebruik', '`npm test` draait alles (`node:test`)'],
+    files: [['domain/', 'tests voor de pure regels'], ['server/', 'echte Postgres in Node (PGlite) voor RLS'], ['guardrails.test.js', 'bewaakt afspraken: geen `innerHTML`, `domain` blijft puur'], ['app/', 'tests voor handelingen en view-models']] },
+  { id: 'tools', hood: 'grey', icon: 'gear', name: 'Het gereedschapsschuurtje', path: 'tools/', n: COUNTS.tools,
+    hier: ['de dev-server (`npm run serve`) of staging (`npm run stage`) aanpast', 'het uitlegfilmpje opneemt (`tools/film`)', 'de iconenset opnieuw bouwt (`npm run icons:build`)'],
+    files: [['serve.mjs', 'de dev-server zonder dependencies'], ['stage.mjs', 'maakt `_site/` voor GitHub Pages'], ['film/', 'neemt een uitlegfilm op uit de echte app'], ['dev-accounts.mjs', 'testaccounts voor lokaal werken']] },
+  { id: 'docs', hood: 'grey', icon: 'archive', name: 'Het archief', path: 'docs/', n: COUNTS.docs,
+    hier: ['wilt weten waarom iets zo is: elk ontwerpdocument noemt de besluiten met reden', 'een nieuwe functie ontwerpt (schrijf er een document bij)', 'de domeinregels wilt lezen (`PLAN.md`)'],
+    files: [['README.md', 'het overzicht van alle documenten'], ['PLAN.md', 'eisen en domeinregels'], ['WERKWIJZE.md', 'branches, releases, voorzichtig met de database'], ['DATAMODEL.md', 'welke gegevens waar staan']] },
+  { id: 'ci', hood: 'grey', icon: 'flow', name: 'Het bouwbureau', path: '.github/ · package.json · vendor/', n: null,
+    hier: ['de deploy aanpast: `deploy.yml` draait de tests en publiceert daarna `main` naar GitHub Pages', 'een npm-script toevoegt', 'de vastgepinde `supabase-js` bijwerkt (`vendor/`)'],
+    files: [['.github/workflows/deploy.yml', 'test, en op `main` ook uitrollen'], ['package.json', 'alle `npm run`-opdrachten'], ['vendor/', 'externe code als één bestand, vastgepind']] },
+];
+const FINDER = [
+  ['een knop of kaart aanpassen', ['components', 'styles']], ['een tekst veranderen', ['content']], ['de kleur van het thema wijzigen', ['styles']],
+  ['een streak-regel aanpassen', ['domain']], ['weten waarom mijn scherm niet ververst', ['pass']], ['een mislukte sync of API-call onderzoeken', ['data', 'supabase']],
+  ['een kolom aan de database toevoegen', ['supabase', 'data']], ['een bug fixen', ['tests', 'domain']], ['aan de Android-widget werken', ['android']], ['een nieuwe pagina toevoegen', ['entry', 'views']],
+];
+function initStad() {
+  const city = $('#city'), legend = $('#legend'), finder = $('#finder');
+  const active = new Set(['blue', 'green', 'orange', 'grey']);
+  let openId = null;
+  const els = {};
+  HOODS.forEach((hd) => {
+    const grid = h('div', { class: 'bgrid' });
+    const wrap = h('section', { class: 'hood role-' + hd.role, 'data-role': hd.role }, h('header', null, h('h3', null, hd.name), h('span', null, hd.sub)), grid);
+    BUILDINGS.filter((b) => b.hood === hd.role).forEach((b) => {
+      const el = h('div', { class: 'bld', 'data-id': b.id });
+      els[b.id] = el; grid.appendChild(el);
+      draw(b, false);
+    });
+    city.appendChild(wrap);
+  });
+  function draw(b, open) {
+    const el = els[b.id];
+    clear(el); el.classList.toggle('open', open);
+    const head = h('button', { type: 'button', class: 'bhead', 'aria-expanded': String(open) },
+      h('span', { class: 'bt' }, h('span', { class: 'ico' }, icon(b.icon)), h('strong', null, b.name)),
+      h('span', { class: 'path' }, b.path + (b.n ? '  ·  ' + b.n + ' bestanden' : '')),
+      open ? null : h('span', { class: 'teaser' }, rich(b.hier[0])));
+    head.addEventListener('click', () => toggle(b.id));
+    el.appendChild(head);
+    if (!open) return;
+    el.appendChild(h('div', { class: 'bd' },
+      h('div', null, h('h4', null, 'Hier moet je zijn als je…'), h('ul', null, b.hier.map((t) => h('li', null, rich(t))))),
+      h('div', null, h('h4', null, 'Wat staat er?'), h('ul', { class: 'fl' }, b.files.map(([f, d]) => h('li', null, h('code', null, f), h('span', null, rich(d))))))));
+  }
+  function toggle(id) {
+    if (openId) draw(BUILDINGS.find((x) => x.id === openId), false);
+    if (openId === id) { openId = null; return; }
+    openId = id; draw(BUILDINGS.find((x) => x.id === id), true);
+  }
+  HOODS.forEach((hd) => {
+    const b = h('button', { type: 'button', class: 'role-' + hd.role, 'aria-pressed': 'true' }, roleName[hd.role]);
+    b.addEventListener('click', () => {
+      if (active.has(hd.role)) active.delete(hd.role); else active.add(hd.role);
+      b.setAttribute('aria-pressed', String(active.has(hd.role)));
+      city.querySelectorAll('.hood').forEach((x) => x.classList.toggle('dim', !active.has(x.dataset.role)));
+    });
+    legend.appendChild(b);
+  });
+  FINDER.forEach(([label, ids]) => {
+    const c = h('button', { type: 'button', class: 'fchip', 'aria-pressed': 'false' }, label);
+    c.addEventListener('click', () => {
+      finder.querySelectorAll('.fchip').forEach((x) => x.setAttribute('aria-pressed', String(x === c)));
+      Object.values(els).forEach((x) => x.classList.remove('found'));
+      ids.forEach((id) => { void els[id].offsetWidth; els[id].classList.add('found'); });
+      toggle(ids[0]); if (openId !== ids[0]) toggle(ids[0]);
+      els[ids[0]].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    finder.appendChild(c);
+  });
+}
+
+/* =====================================================================================
+   MODULE 4 · patronen
+   ===================================================================================== */
+const CONCEPTS = [
+  { c: 'green', title: 'Pure functies: een rekenmachine zonder bijwerkingen', tag: 'functional core',
+    text: ['Een pure functie geeft bij dezelfde invoer altijd dezelfde uitvoer en raakt niets buiten zichzelf aan: geen scherm, geen opslag, geen klok. In `src/domain` en `src/app` is dat afgedwongen met een test.', 'Het gevolg: je test een streak met een paar regels code, zonder browser of database.'],
+    code: ['p1', 'p1b'], demo: 'streak', explore: 'git grep -n "computeStreaks"' },
+  { c: 'orange', title: 'Repository en dependency injection: één deur', tag: 'repository',
+    text: ['Schermen praten nooit rechtstreeks met IndexedDB, maar met een repository: één deur met namen als `listHabits()`. De opslag erachter wordt van buiten meegegeven. Dat heet [[dependency injection|Een onderdeel krijgt zijn hulpmiddelen aangereikt in plaats van ze zelf te maken. Dat maakt ze vervangbaar, bijvoorbeeld door een nepversie in een test.]].', 'Zo draaien tests op een geheugen-opslag, en valt de app terug op geheugen als IndexedDB niet kan.'],
+    code: ['p2a', 'p2b'], explore: 'git grep -n "createRepository("' },
+  { c: 'orange', title: 'Offline-first met een outbox', tag: 'offline-first',
+    text: ['De waarheid staat op je apparaat; de server is een kopie. Elke wijziging komt in een wachtrij (de outbox) en wordt verstuurd zodra het kan. Verwijderen is "zacht": een record krijgt `deletedAt`, zodat andere apparaten het ook te horen krijgen.', 'Bij twee wijzigingen aan hetzelfde record wint de laatste ("last write wins"): simpel, en voor een habit-app genoeg.'],
+    code: ['p3a', 'p3b'], explore: 'git grep -n "outbox"' },
+  { c: 'green', title: 'Events: de bel op de pass', tag: 'observer',
+    text: ['Schermen vragen niet steeds "is er iets veranderd?", ze **luisteren naar een gebeurtenis**. Dat is het observer-patroon: één `EventTarget` (een berichtenbus die elke browser kent) met `notifyChanged()` om te roepen en `onChanged()` om te luisteren.', 'Na elke wijziging tekent `liveView()` het scherm opnieuw. Probeer het hieronder: dit is echt dezelfde constructie.'],
+    code: ['p4'], demo: 'bell', explore: 'git grep -n "onChanged("' },
+  { c: 'blue', title: 'Componenten zonder framework', tag: 'h() en routing',
+    text: ['Er is geen React: elke UI-bouwsteen is een gewone functie die een DOM-element teruggeeft, gebouwd met de helper `h()`. Teksten gaan altijd via tekstnodes en nooit via `innerHTML`, zodat ingevoerde tekst nooit als code kan draaien (ook dat bewaakt een test).', 'Pagina\'s wisselen via het deel na de `#` in het adres. Dat werkt ook op GitHub Pages, dat geen eigen routes kent.'],
+    code: ['p5a', 'p5b'], explore: 'git grep -n "innerHTML" -- src' },
+];
+function streaks(days) {
+  let cur = 0, best = 0, misses = 0, sCur = 0, sBest = 0;
+  for (const d of days) {
+    if (d === 'done') { cur++; misses = 0; best = Math.max(best, cur); sCur++; sBest = Math.max(sBest, sCur); }
+    else if (d === 'missed') { misses++; if (misses >= 2) cur = 0; sCur = 0; }
+  }
+  return { display: cur, strict: sCur, best, sBest };
+}
+function streakDemo() {
+  const days = ['done', 'done', 'done', 'done', 'missed', 'done', 'done', 'done', 'missed', 'done', 'done', 'done', 'done', 'open'];
+  const row = h('div', { class: 'days' }), counts = h('div', { class: 'counts' });
+  const next = { done: 'missed', missed: 'open', open: 'done' };
+  const label = { done: 'gedaan', missed: 'gemist', open: 'open' };
+  const draw = () => {
+    clear(row);
+    days.forEach((d, i) => {
+      const b = h('button', { type: 'button', class: 'day', 'data-s': d, 'aria-label': 'Dag ' + (i + 1) + ': ' + label[d] + '. Klik om te wisselen.' }, String(i + 1), h('small', null, label[d]));
+      b.addEventListener('click', () => { days[i] = next[d]; draw(); });
+      row.appendChild(b);
+    });
+    const r = streaks(days);
+    clear(counts).append(
+      h('div', { class: 'cnt' }, h('b', null, String(r.display)), h('span', null, 'reeks zoals de app hem toont: één gemiste dag mag')),
+      h('div', { class: 'cnt' }, h('b', null, String(r.strict)), h('span', null, 'strenge reeks: gebruikt voor prestaties')));
+  };
+  draw();
+  return h('div', { class: 'demo' }, h('h4', null, 'Probeer zelf: klik op de dagen'), row, counts, h('span', { class: 'hint' }, 'Een vereenvoudigde kopie van `computeDisplayStreaks` en `computeStreaks` voor losse dagen. Eén gemiste dag breekt de getoonde reeks niet, twee achter elkaar wel.'.replace(/`/g, '')));
+}
+function bellDemo() {
+  const bus = new EventTarget();
+  const notify = () => bus.dispatchEvent(new Event('changed'));
+  const onChanged = (fn) => { bus.addEventListener('changed', fn); return () => bus.removeEventListener('changed', fn); };
+  const defs = [['Scherm', 'tekent opnieuw', 'live.js'], ['Bezorger', 'plant een sync', 'account.js'], ['Prestaties', 'controleert nieuwe beloningen', 'main.js']];
+  let count = 0;
+  const countEl = h('span', { class: 'mono' }, 'notifyChanged() aangeroepen: 0×');
+  const lis = defs.map(([n, d, f], i) => {
+    const el = h('div', { class: 'li' }, h('span', null, h('strong', null, n), ' ' + d), h('small', null, f));
+    onChanged(() => setTimeout(() => { el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 650); }, i * 220));
+    return el;
+  });
+  const btn = h('button', { class: 'btn primary', type: 'button' }, 'notifyChanged()');
+  btn.addEventListener('click', () => { count++; countEl.textContent = 'notifyChanged() aangeroepen: ' + count + '×'; notify(); });
+  return h('div', { class: 'demo' }, h('h4', null, 'Probeer zelf: laat de bel gaan'), h('div', { class: 'bellrow' }, btn, countEl), h('div', { class: 'lis' }, lis),
+    h('span', { class: 'hint' }, 'De drie luisteraars kennen elkaar niet. Een vierde toevoegen is één `onChanged(...)`-regel, zonder iets in de rest aan te passen.'.replace(/`/g, '')));
+}
+function initPatronen() {
+  const box = $('#concepts');
+  CONCEPTS.forEach((c, i) => {
+    const left = h('div', { class: 'ctext' },
+      h('span', { class: 'cnum' }, 'Patroon ' + (i + 1), h('span', { class: 'chip' }, c.tag)),
+      h('h3', null, c.title), c.text.map(para),
+      h('div', { class: 'explore' }, h('span', null, 'Ontdek zelf in de repo:'), h('div', { class: 'cmd' }, h('code', null, c.explore), copyBtn(c.explore, 'Kopieer'))));
+    const right = h('div', { class: 'cright' }, h('div', { class: 'codes' }, c.code.map(codeBlock)), c.demo === 'streak' ? streakDemo() : c.demo === 'bell' ? bellDemo() : null);
+    box.appendChild(h('article', { class: 'card cpt role-' + c.c }, left, right));
+  });
+}
+
+const INIT = { 'grote-plaatje': initGrote, 'volg-het-pakketje': initPakketje, 'stadskaart': initStad, 'patronen': initPatronen };
+route();
+</script>
+</body>
+</html>

@@ -25,10 +25,11 @@ export function levelFor({ done, total }) {
 // Voor een dag in een week of maand is de geschiedenis van de maand daarvoor genoeg (zie prepareSnapshot): dat scheelt veel rekenwerk.
 export const horizonFor = (date) => startOfMonth(addMonths(startOfWeek(date), -1));
 
-const progressOn = (snapshot, prepared, date, today) => buildDayView({ snapshot, date, today, prepared }).progress;
+const progressOn = (snapshot, prepared, date, today, carry = true) => buildDayView({ snapshot, date, today, prepared, carry }).progress;
 
 /** De week van `date` (ma t/m zo) als strook voor het Vandaag-scherm. */
 export function buildWeekStrip({ snapshot, date, today }) {
+  // de strook hoort bij de lijst van vandaag, dus met wat er is doorgeschoven (Voortgang laat dat weg, zie buildPeriodOverview)
   const start = startOfWeek(date);
   const prepared = prepareSnapshot(snapshot, horizonFor(date));
   return Array.from({ length: 7 }, (_, index) => {
@@ -53,7 +54,7 @@ export function buildWeekStrip({ snapshot, date, today }) {
  * state per habit: 'done' | 'minimal' | 'partial' | 'skipped' | 'missed' (voorbij, niets gedaan) | 'open' (vandaag) | 'planned' (toekomst)
  */
 export function buildDayDetail({ snapshot, date, today }) {
-  const view = buildDayView({ snapshot, date, today, prepared: prepareSnapshot(snapshot, horizonFor(date)) });
+  const view = buildDayView({ snapshot, date, today, prepared: prepareSnapshot(snapshot, horizonFor(date)), carry: false }); // een gemist gat blijft op zijn eigen dag staan
   const pending = date > today ? 'planned' : date === today ? 'open' : 'missed';
   const items = view.groups.flatMap((group) => group.entries).map((entry) => ({
     habitId: entry.habitId,
@@ -94,7 +95,7 @@ export function buildPeriodOverview({ snapshot, today, period, anchor }) {
   let planned = 0;
   for (let day = gridStart; day <= gridEnd; day = addDays(day, 1)) {
     const inPeriod = day >= start && day <= end;
-    const progress = inPeriod ? progressOn(snapshot, prepared, day, today) : { done: 0, total: 0 };
+    const progress = inPeriod ? progressOn(snapshot, prepared, day, today, false) : { done: 0, total: 0 };
     planned += progress.total;
     if (inPeriod && day <= today) {
       done += progress.done;
