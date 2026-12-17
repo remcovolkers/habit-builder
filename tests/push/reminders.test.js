@@ -499,3 +499,11 @@ test('test: met een soort stuurt hij de echte tekst van die melding, ook als er 
   assert.equal(result.sent, 1);
   assert.deepEqual(pushes, [0]);
 });
+
+test('composeMessage: het 9e getal (coachDue) komt neutraal en zonder habitnaam in de ochtendmelding', () => {
+  const body = (entry) => composeMessage(withDays({ '2026-10-16': entry }), at(6))?.body ?? null;
+  assert.equal(body([0, 0, 0, 0, 0, 0, 0, 0, 1]), 'Je coach wil even kort checken om weer strak op koers te komen.');
+  assert.equal(body([0, 0, 0, 0, 0, 0, 0, 0, 2]), 'Je coach wil bij 2 taken even kort checken om op koers te blijven.');
+  assert.equal(body([2, 0, 0, 0, 0, 0, 0, 0, 1]), 'Vandaag staat 2 gewoontes op je lijst. Je coach wil even kort checken om weer strak op koers te komen.');
+  assert.equal(body([0, 0, 0, 0, 0, 0, 0, 0, 0]), null);
+});

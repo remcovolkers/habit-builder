@@ -259,10 +259,28 @@ export function applyHabitForm({ existing = null, values, today, sortOrder = 0 }
     counter: values.counter ? { unit: String(values.counter.unit ?? '').trim(), target: values.counter.target ?? null } : null,
   };
 
+  const coachFromForm = (input, existingCoach) => {
+    if (input === undefined) return undefined;
+    if (input === null) return null;
+    const enabled = Boolean(input.enabled);
+    const rules = typeof input.rules === 'string' ? input.rules.trim() : '';
+    const prev = existingCoach ?? {};
+    if (!enabled && !prev.activePlan && (prev.sessions?.length ?? 0) === 0 && rules === '') return null;
+    return {
+      enabled,
+      rules,
+      activePlan: prev.activePlan ?? null,
+      sessions: prev.sessions ?? [],
+      snoozedUntil: prev.snoozedUntil ?? null,
+    };
+  };
+  const nextCoach = coachFromForm(values.coach, existing?.coach);
+
   if (!existing) {
     return {
       ...common,
       ...(dayparts ? { dayparts } : {}),
+      ...(nextCoach ? { coach: nextCoach } : {}),
       status: 'active',
       startDate: values.startDate,
       endDate: null,
@@ -276,6 +294,10 @@ export function applyHabitForm({ existing = null, values, today, sortOrder = 0 }
   const next = { ...existing, ...common };
   if (dayparts) next.dayparts = dayparts;
   else delete next.dayparts;
+  if (nextCoach !== undefined) {
+    if (nextCoach === null) delete next.coach;
+    else next.coach = nextCoach;
+  }
   if (existing.startDate > today) {
     next.startDate = values.startDate;
     next.schedules = [{ effectiveFrom: values.startDate, schedule: values.schedule }];

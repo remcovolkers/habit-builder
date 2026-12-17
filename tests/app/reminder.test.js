@@ -192,7 +192,8 @@ test('notificationHash: een tik op een melding gaat naar een route binnen de app
 test('samenvatting: nog open, dag nog niet afgesloten en weekreview klaar (voor de avond- en reviewmeldingen)', () => {
   const day = (over) => buildReminderSummary({ snapshot: snapshot({ habits: [habit('A', daily), habit('B', daily)], ...over }), today: TODAY, settings }).days;
   // vandaag (donderdag 15 oktober): twee taken, geen dagreflectie
-  assert.deepEqual(day({})[TODAY].slice(5), [2, 1, 0], 'twee open, dag niet afgesloten, geen weekreview op donderdag');
+  assert.deepEqual(day({})[TODAY].slice(5, 8), [2, 1, 0], 'twee open, dag niet afgesloten, geen weekreview op donderdag');
+  assert.equal(day({})[TODAY][8], 0, 'zonder coach-signaal is coachDue 0');
   const checkIns = [{ habitId: 'A', date: TODAY, status: 'done' }];
   assert.equal(day({ checkIns })[TODAY][5], 1, 'één gedaan: nog één open');
   assert.equal(day({ checkIns: [...checkIns, { habitId: 'B', date: TODAY, status: 'done' }] })[TODAY][5], 0, 'alles gedaan');

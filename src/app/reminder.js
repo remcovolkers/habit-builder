@@ -9,6 +9,7 @@ import { monthReviewFor, usedLongEnough, weekReviewFor, weekReviewHasContent } f
 import { firstUseDate } from './reviews.js';
 import { DISPLAY_NAME_MAX } from './settings.js';
 import { nudgesOn } from './attention.js';
+import { coachDueOn } from './coach.js';
 import { buildDayView, prepareSnapshot } from './day-view.js';
 
 export const DEFAULT_REMINDER_TIME = '08:00';
@@ -27,7 +28,7 @@ export function validateReminderTime(time, dayStartHour) {
 }
 
 /**
- * { name, days: { 'YYYY-MM-DD': [gepland, in de stapel, aandacht, review, maandreview, nog open, dag niet afgesloten, weekreview klaar] } } voor vandaag en de dagen erna.
+ * { name, days: { 'YYYY-MM-DD': [gepland, in de stapel, aandacht, review, maandreview, nog open, dag niet afgesloten, weekreview klaar, coach] } } voor vandaag en de dagen erna.
  *   aandacht     taken die langer liggen dan afgesproken en waar nog niet op is gereageerd (weekelijks opnieuw; zie nudgesOn)
  *   review       1 op een maandag als de review van de week ervoor nog niet is ingevuld (hij opent zondag 18:00 en staat open tot maandag 23:59,
  *                dus de melding van de ochtend komt als hij nog openstaat)
@@ -35,6 +36,7 @@ export function validateReminderTime(time, dayStartHour) {
  *   nog open     hoeveel gewone taken van die dag nog niet zijn gedaan (de avondmelding "Laatste sprintje?")
  *   afgesloten   1 als er voor die dag nog geen dagreflectie is (de avondmelding "Wil je je dag afsluiten?" als alles gedaan is)
  *   weekreview   1 op zondag en maandag als de review van die week nog niet is ingevuld (de meldingen zondag 18:00 en maandag 23:30)
+ *   coach        hoeveel gecoachte taken een open verslappingssignaal hebben (altijd 0 op een overgeslagen dag of bewuste skip; zie coachDueOn)
  * De melding stuurt bij een review door naar Voortgang (zie composeMessage en composeExtra in de Edge Function).
  */
 export function buildReminderSummary({ snapshot, today, settings, days = REMINDER_DAYS }) {
@@ -54,7 +56,8 @@ export function buildReminderSummary({ snapshot, today, settings, days = REMINDE
     const open = Math.max(0, view.progress.total - view.progress.done);
     const unreflected = (snapshot.dayReflections ?? []).some((reflection) => reflection.date === date) ? 0 : 1;
     const weekReviewReady = ready && [6, 0].includes(weekday(date)) && !weekReviewHasContent(weekReviewFor(snapshot.reviews, startOfWeek(weekday(date) === 0 ? addDays(date, -1) : date))) ? 1 : 0;
-    entries[date] = [planned, pool, attention, review, monthReview, open, unreflected, weekReviewReady];
+    const coach = coachDueOn({ snapshot, date, prepared });
+    entries[date] = [planned, pool, attention, review, monthReview, open, unreflected, weekReviewReady, coach];
   }
   return { name: String(settings.displayName ?? '').trim().slice(0, DISPLAY_NAME_MAX), days: entries };
 }

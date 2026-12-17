@@ -24,7 +24,7 @@ import { initTimezoneWatch } from './ui/timezone-watch.js';
 import { initWidget } from './ui/widget.js';
 import { initAgenda } from './ui/agenda.js';
 import { initSocial, onSocialChanged, social, socialApp } from './ui/social-app.js';
-import { setDev } from './ui/dev.js';
+import { onDevChanged, setDev } from './ui/dev.js';
 import { startPwa } from './pwa.js';
 import { startNative } from './native.js';
 import { mountUpdateBanner } from './ui/components/update-banner.js';
@@ -88,14 +88,21 @@ fill(tabbar,
   feedbackTab,
 );
 
+let lastAdminYes = false;
 function showFeedbackTab() {
-  feedbackTab.hidden = admin.status !== 'yes';
+  const isYes = admin.status === 'yes';
+  feedbackTab.hidden = !isYes;
   const count = feedbackTab.querySelector('.tabbar__count');
   count.hidden = admin.newCount === 0;
   count.textContent = String(admin.newCount);
   count.setAttribute('aria-label', nl.feedback.admin.newCount(admin.newCount));
+  if (isYes !== lastAdminYes) {
+    lastAdminYes = isYes;
+    notifyChanged();
+  }
 }
 onAdminChanged(showFeedbackTab);
+onDevChanged(() => notifyChanged());
 
 // Onderaan de zijbalk (alleen op de computer; op de telefoon staat het onder Instellingen): een stille regel om feedback te geven
 const feedbackLink = document.getElementById('feedbackLink');

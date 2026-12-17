@@ -70,3 +70,4 @@ Per functie: het probleem, wat er is gebouwd, de besluiten (met reden) en wat no
 |---|---|
 | [USE-CASES-VOLGENDE-FEATURES.md](USE-CASES-VOLGENDE-FEATURES.md) | vier ideeën met use cases en onderzoek: nog steeds ingeburgerd?, terug naar af, groepen met taken, Play Store en App Store |
 | [MELDINGEN-EN-OPSCHONEN.md](MELDINGEN-EN-OPSCHONEN.md) | de app opschonen is gebouwd; meer meldingen (avondcheck, "terugblik sluit bijna") is nog een voorstel |
+| [HABIT-COACH.md](HABIT-COACH.md) | opt-in AI-coach per habit (Gemini): eigen afspraken, verslapping signaleren, reflectiedialoog en actieplan |

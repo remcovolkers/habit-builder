@@ -18,6 +18,8 @@ import {
 import { automaticityChart, automaticityMeter, automaticityPicker, cueLine, guideLink, noteRated } from '../components/automaticity.js';
 import { trialCard } from '../components/trial.js';
 import { growthCard, growthStartCard } from '../components/growth-card.js';
+import { coachCard, coachStartCard } from '../components/coach-sheet.js';
+import { canUseCoach } from '../coach-access.js';
 import { habitAchievementsCard } from '../components/achievement.js';
 import { currentSchedule } from './habits.js';
 import { habitDayparts } from '../../domain/dayparts.js';
@@ -255,6 +257,7 @@ function renderDetail(detail) {
 
       heatmapCard(detail)),
      h('div', { class: 'detail__secondary page__pane' },
+      canUseCoach() || detail.coach ? (detail.coach ? coachCard(detail) : coachStartCard(detail)) : null,
       detail.growth ? growthCard(detail) : growthStartCard(detail),
       detail.growth?.growing ? null : graduationCard(detail), // een habit die uitbouwt wordt pas ingeburgerd als het uitbouwen af is
       habitAchievementsCard(detail),

@@ -9,6 +9,7 @@ import { adviceFor, sortedRatings } from '../domain/automaticity.js';
 import { currentTrial, hasPassedTrial, trialCooldownUntil, trialOffer, trialStatus, trialsOf } from '../domain/trial.js';
 import { levelOf } from '../domain/automaticity.js';
 import { growthNudge, growthView, isGrowing } from '../domain/growth.js';
+import { coachSummaryForHabit } from './coach.js';
 import { habitAchievements } from './habit-achievements.js';
 import { pickTip } from './tips.js';
 
@@ -123,6 +124,8 @@ export function buildHabitDetail({ habit, snapshot, today, now = `${today}T12:00
     canGraduate: habit.status === 'active' && stats.graduation.eligible && !isGrowing(habit),
     // uitbouwen (domain/growth.js): de trede, het ideaal en of de app iets wil zeggen
     growth: habit.goal ? { view: growthView(habit, today), nudge: growthNudge({ habit, checkIns: mine.checkIns, units: stats.units, ratings: habitRatings, today }), growing: isGrowing(habit) } : null,
+    // habit-coach (docs/HABIT-COACH.md): eigen afspraak, actief actieplan, verslappingssignaal en samenvattingen
+    coach: coachSummaryForHabit({ habit, checkIns: mine.checkIns, pauses: mine.pauses, skipDays: snapshot.skipDays ?? [], reasons: snapshot.reasons ?? [], today }),
     tipKey: pickTip({ phase: stats.phase.phase, activeDays: stats.activeDays, graduationDays, units: stats.units, pausedNow }),
   };
 }

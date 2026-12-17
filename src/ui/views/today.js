@@ -29,6 +29,10 @@ import { dayReflectionCard } from '../components/day-reflection.js';
 import { makeDraggable } from '../daypart-drag.js';
 import { noteRated } from '../components/automaticity.js';
 import { openReasonSheet, reasonLabel } from '../components/attention.js';
+import { openCoachSheet } from '../components/coach-sheet.js';
+import { canUseCoach } from '../coach-access.js';
+import { resolveCoachPlan } from '../../app/coach.js';
+import { isCoached } from '../../domain/coach.js';
 import { MONTH_REVIEW_CLOSING_TIME, monthTasks, reviewNudges, WEEK_REVIEW_CLOSING_TIME } from '../../domain/reviews.js';
 import { firstUseDate } from '../../app/reviews.js';
 import { dismissReviewNudges, reviewNudgeDismissed } from '../review-nudge-state.js';
@@ -169,9 +173,19 @@ function renderDay(view, week, toPlan = 0, tasks = [], reviewNotes = []) {
     if (view.canPlan && entry.plannedToday && !logged) {
       actions.push({ label: nl.today.actions.unplan, onClick: () => perform(() => unplanHabit(repo, { habitId: habit.id, date }), nl.today.toasts.unplanned(habit.name)) });
     }
+    const coached = canUseCoach() && isCoached(habit);
+    if (coached) {
+      actions.push({ label: nl.coach.openMenu, onClick: () => openCoachSheet({ habit }) });
+    }
     openDialog({
       title: nl.today.actions.title(habit.name),
-      content: view.canLog ? h('div', { class: 'field' }, h('label', { class: 'field__label', for: 'noteInput' }, nl.today.actions.note), noteInput, charCounter(noteInput, NOTE_MAX_LENGTH)) : null,
+      content: view.canLog
+        ? h('div', { class: 'field' },
+          h('label', { class: 'field__label', for: 'noteInput' }, nl.today.actions.note),
+          noteInput,
+          charCounter(noteInput, NOTE_MAX_LENGTH),
+          coached ? h('p', { class: 'field__hint' }, nl.coach.noteHint) : null)
+        : null,
       actions,
     });
   }
@@ -223,10 +237,22 @@ function renderDay(view, week, toPlan = 0, tasks = [], reviewNotes = []) {
   // "Ga ik niet doen" (docs/WONT-DO.md): reden (verplicht) en plan (optioneel) kiezen, dan telt de taak als gemist. Bij een week- of maandtaak voor de rest van die periode.
   // Een dag-taak geef je op voor de dag die je bekijkt; een taak uit "Even kijken" of de stapel altijd voor vandaag.
   function wontSheet({ habit, span, current = null }) {
+    const extras = canUseCoach() && isCoached(habit)
+      ? [{
+        label: nl.coach.wontBridge,
+        variant: 'secondary',
+        requireReason: true,
+        run: async ({ reason, note, plan }) => {
+          await perform(() => declineHabit(repo, { habitId: habit.id, date, reason, note, plan }, today), nl.today.toasts.wont(habit.name));
+          openCoachSheet({ habit, triggerOverride: 'wont' });
+        },
+      }]
+      : [];
     openReasonSheet({
       habit,
       current,
       wont: { span },
+      extras,
       onSave: ({ reason, note, plan }) => perform(() => declineHabit(repo, { habitId: habit.id, date, reason, note, plan }, today), nl.today.toasts.wont(habit.name)),
     });
   }
@@ -270,7 +296,12 @@ function renderDay(view, week, toPlan = 0, tasks = [], reviewNotes = []) {
     });
   }
 
-  const cardOptions = { canLog: view.canLog, today, onToggle: toggle, onMore: more, onAdjust: adjust, onRate: rate, onCues: rateHelped, onLate: late };
+  const openCoach = (entry) => openCoachSheet({ habit: entry.habit });
+  const completeCoachPlan = (entry) => perform(
+    () => resolveCoachPlan(repo, { habit: entry.habit, status: 'done', outcome: 'worked' }, today),
+    nl.coach.toasts.planDone,
+  );
+  const cardOptions = { canLog: view.canLog, today, onToggle: toggle, onMore: more, onAdjust: adjust, onRate: rate, onCues: rateHelped, onLate: late, onCoach: openCoach, onPlanDone: completeCoachPlan };
 
   const tally = (entries) => {
     const counted = entries.filter((e) => !isSetAside(e));

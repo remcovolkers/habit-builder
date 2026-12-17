@@ -1,6 +1,6 @@
 # Privacyverklaring Habit Builder
 
-Laatst bijgewerkt: november 2026, bij de agenda-koppeling
+Laatst bijgewerkt: december 2026, bij de habit-coach
 
 Habit Builder is een hobbyproject van **Remco Volkers** (een particulier, geen bedrijf). Hij is verantwoordelijk voor de gegevens die je in de app invult. Contact: **remco.volkers1@gmail.com**.
 
@@ -42,7 +42,11 @@ Habit Builder is een hobbyproject van **Remco Volkers** (een particulier, geen b
 - **Afvinken**: wat je op Vandaag afvinkt blijft op je apparaat, als een onleesbaar nummer met de dag erbij (zonder de titel van de afspraak), en wordt na twee weken opgeruimd. Het gaat niet mee in de synchronisatie;
 - **Ontkoppelen, uitloggen en je account verwijderen** wissen het adres en de afspraken van je apparaat. Uitloggen en je account verwijderen wissen ook wat je afvinkte.
 
-**Wat je vrienden niet zien:** je e-mailadres, de namen van je habits, je losse afspraken, je dagreflecties, je agenda, je cues, "waarom"-teksten, notities en reviews, wat je op welk tijdstip afvinkt, en je andere gegevens.
+**Alleen als je de habit-coach gebruikt** (opt-in per habit, in V1 alleen beschikbaar voor beheerders):
+- op je habit-record staan je eigen afspraaktekst, je actieve actieplan en hoogstens de laatste 5 korte sessiesamenvattingen. Die synchroniseren mee zoals de rest van je habit en staan in je back-up; volledige chattranscripten worden niet opgeslagen;
+- alleen wanneer je actief een coach-gesprek opent, stuurt de Edge Function `habit-coach` de naam van die habit, je afspraaktekst, een samenvatting van de laatste 14 dagen (statussen, redenen en notities, inclusief bewuste uitzonderingen), eerdere sessiesamenvattingen en de berichten van dat gesprek naar de **Google Gemini API** om het antwoord te maken. **De server bewaart en logt je gesprekken niet.** Zet geen gevoelige gegevens in je afspraak of berichten die je niet met Google Gemini wilt delen.
+
+**Wat je vrienden niet zien:** je e-mailadres, de namen van je habits, je losse afspraken, je dagreflecties, je agenda, je coach-afspraken en actieplannen, je cues, "waarom"-teksten, notities en reviews, wat je op welk tijdstip afvinkt, en je andere gegevens.
 
 Je habit-namen, de tekst van je losse afspraken, de notitie bij een dagreflectie (en de titels uit je agenda, als je die koppelt), cues, "waarom"-teksten, notities, reviews en de toelichting en het plan bij een reden zijn vrije tekst die jij schrijft. Zet er geen gevoelige gegevens in die je niet op een server wilt hebben.
 
@@ -62,6 +66,7 @@ Alleen met de diensten die de app laten draaien (verwerkers):
 |---|---|
 | **Supabase** | opslag van je account en gegevens, en het inloggen. Ook het doorgeven van je agenda als je Google Agenda koppelt: een functie haalt hem bij Google op en stuurt hem naar je apparaat, zonder iets te bewaren |
 | **Google** | inloggen met Google, en het versturen van de inlogcode per e-mail (via Gmail). Ook Google Agenda als je die koppelt: Google krijgt het verzoek om je agenda met jouw geheime adres, vanaf de server van Supabase |
+| **Google (Gemini API)**, alleen als je de habit-coach gebruikt | het genereren van antwoorden, reflectievragen en een voorstel voor je actieplan tijdens een open coach-gesprek, via een Edge Function van Supabase die zelf niets bewaart of logt |
 | **GitHub** | het aanbieden van de app zelf (GitHub Pages); GitHub ziet daarbij je IP-adres zoals bij elke website |
 | **Iemand met jouw uitnodigingslink** (ook zonder account) | ziet je weergavenaam en niets anders, zolang de link geldt |
 | **Je vrienden** (andere gebruikers van de app, alleen als je meedoet en zij door jou of door een uitnodigingslink als vriend zijn bevestigd) | zien je weergavenaam, gebruikersnaam en de samenvatting hierboven. Zij kunnen je niet vinden zonder je exacte gebruikersnaam of een link die jij deelde |
