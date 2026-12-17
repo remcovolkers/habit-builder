@@ -83,7 +83,14 @@ export function openReasonSheet({ habit, current = null, onSave, extras = [], wo
           return true;
         },
       },
-      ...extras.map(({ label, variant = 'secondary', run }) => ({ label, variant, onClick: () => run({ reason: chosen, note: note(), plan: plan() }) })),
+      ...extras.map(({ label, variant = 'secondary', requireReason = false, run }) => ({
+        label,
+        variant,
+        onClick: async () => {
+          if (requireReason && chosen === null) { error.hidden = false; return false; }
+          return run({ reason: chosen, note: note(), plan: plan() });
+        },
+      })),
     ],
     cancelLabel: s.later,
   });
@@ -94,13 +101,17 @@ export function openReasonSheet({ habit, current = null, onSave, extras = [], wo
  * onWhy(item) opent het blad; onTick(item) (optioneel) vinkt de taak nu af; onWont(item) (optioneel) geeft de taak op ("ga ik niet doen").
  * Een taak waar al op gereageerd is toont de reden (en het plan) en een knop om die te wijzigen.
  */
-export function attentionCard(item, { today, onWhy, onTick = null, onWont = null }) {
+export function attentionCard(item, { today, onWhy, onTick = null, onWont = null, onCoach = null }) {
   const { habit, signal, reason, handled } = item;
   const schedule = formatSchedule(scheduleOn(habit, today));
+  const coachButton = onCoach
+    ? h('button', { type: 'button', class: 'button button--secondary button--small', dataset: { focusKey: `coach:${habit.id}` }, onclick: () => onCoach(item) }, nl.coach.reviewButton)
+    : null;
   const buttons = handled
-    ? [h('button', { type: 'button', class: 'button button--ghost button--small', dataset: { focusKey: `why:${habit.id}` }, onclick: () => onWhy(item) }, nl.attention.change)]
+    ? [coachButton, h('button', { type: 'button', class: 'button button--ghost button--small', dataset: { focusKey: `why:${habit.id}` }, onclick: () => onWhy(item) }, nl.attention.change)].filter(Boolean)
     : [
       onTick ? h('button', { type: 'button', class: 'button button--primary button--small', dataset: { focusKey: `tick:${habit.id}` }, onclick: () => onTick(item) }, nl.attention.tickNow) : null,
+      coachButton,
       h('button', { type: 'button', class: 'button button--secondary button--small', dataset: { focusKey: `why:${habit.id}` }, onclick: () => onWhy(item) }, nl.attention.why),
       onWont
         ? h('button', { type: 'button', class: 'button button--ghost button--small', dataset: { focusKey: `wont:${habit.id}` }, onclick: () => onWont(item) }, nl.attention.wont)

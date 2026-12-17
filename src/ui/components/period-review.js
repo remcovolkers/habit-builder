@@ -5,6 +5,9 @@ import { notifyChanged, state, wallClockNow } from '../state.js';
 import { showToast } from './toast.js';
 import { charCounter } from './char-counter.js';
 import { attentionCard, openReasonSheet, reasonLabel } from './attention.js';
+import { openCoachSheet } from './coach-sheet.js';
+import { canUseCoach } from '../coach-access.js';
+import { isCoached } from '../../domain/coach.js';
 import { trialReviewBlock } from './trial.js';
 import { nl } from '../../content/nl.js';
 import { declineHabit, recordReason, RuleError, saveMonthlyReview, saveWeeklyReview } from '../../app/actions.js';
@@ -173,7 +176,12 @@ function weekBody({ snapshot, today, card }) {
         ? h('p', { class: 'card__text muted' }, a.nothing)
         : h('div', { class: 'stack' },
           h('p', { class: 'xs muted' }, a.count(review.open, review.handled)),
-          h('ul', { class: 'card-list' }, ...review.items.map((item) => attentionCard(item, { today, onWhy: why, onWont: wont })))));
+          h('ul', { class: 'card-list' }, ...review.items.map((item) => attentionCard(item, {
+            today,
+            onWhy: why,
+            onWont: wont,
+            onCoach: canUseCoach() && isCoached(item.habit) ? (it) => openCoachSheet({ habit: it.habit, snapshot, today }) : null,
+          })))));
   } else {
     const { totals } = buildPeriodOverview({ snapshot, today, period: 'week', anchor: card.start });
     if (totals.total > 0) lookback = h('p', { class: 'xs muted' }, w.outcome(totals.done, totals.total));

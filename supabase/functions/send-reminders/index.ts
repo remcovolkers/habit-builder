@@ -393,12 +393,13 @@ export function composeMessage(subscription, now) {
   if (!Array.isArray(entry)) return { title, body: 'Bekijk wat er vandaag op je lijst staat.', url };
   const due = Math.max(0, Number(entry[0]) || 0);
   const pool = Math.max(0, Number(entry[1]) || 0);
-  // sinds de aandacht-melding: [gepland, stapel, aandacht, review, maandreview]; een oudere app stuurt er minder, dan is de rest 0
+  // sinds de aandacht-melding: [gepland, stapel, aandacht, review, maandreview, open, onafgesloten, weekreview, coach]; een oudere app stuurt er minder, dan is de rest 0
   const attention = Math.max(0, Number(entry[2]) || 0);
   // staan de reviewmeldingen aan (zondag 18:00 en maandag 23:30), dan hoort de weekreview niet ook nog in de ochtendmelding
   const weekReview = Number(entry[3]) === 1 && subscription.notify_review !== true;
   const monthReview = Number(entry[4]) === 1;
-  if (due === 0 && pool === 0 && attention === 0 && !weekReview && !monthReview) return null;
+  const coach = Math.max(0, Number(entry[8]) || 0);
+  if (due === 0 && pool === 0 && attention === 0 && coach === 0 && !weekReview && !monthReview) return null;
 
   const parts = [];
   if (weekReview && monthReview) parts.push('Je weekterugblik en maandreview staan klaar.');
@@ -409,6 +410,7 @@ export function composeMessage(subscription, now) {
   else if (pool > 0) parts.push(`Er ${pool === 1 ? 'ligt' : 'liggen'} ${plural(pool, 'taak', 'taken')} in je stapel. Pak er vandaag één mee.`);
   // neutraal en zonder namen: de server kent de habits niet
   if (attention > 0) parts.push(`${plural(attention, 'taak', 'taken')} ${attention === 1 ? 'vraagt' : 'vragen'} aandacht.`);
+  if (coach > 0) parts.push(coach === 1 ? 'Je coach wil even kort checken om weer strak op koers te komen.' : `Je coach wil bij ${coach} taken even kort checken om op koers te blijven.`);
   const review = weekReview ? 'week' : monthReview ? 'month' : null;
   // de weekreview die klaarstaat is die van de week die gisteren (zondag) eindigde: de link wijst naar die week, niet naar de nieuwe
   const reviewDate = weekReview ? dayBefore(date) : date;
