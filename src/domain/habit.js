@@ -5,6 +5,7 @@ import { validateSchedules } from './schedule.js';
 import { validateGoal } from './growth.js';
 import { validateTrials } from './trial.js';
 import { validateCoach } from './coach.js';
+import { validateHabitReminders } from './habit-reminders.js';
 
 export const DAYPARTS = Object.freeze(['morning', 'afternoon', 'evening', 'anytime']);
 /** De dagdelen waarop een habit er meerdere kan hebben ("tandenpoetsen 's ochtends en 's avonds"). "Overdag" is geen dagdeel om te combineren. */
@@ -27,7 +28,7 @@ export const validParts = (parts, min = 1) => Array.isArray(parts) && parts.leng
 
 /**
  * Geeft [{ field, code, detail? }]; leeg = geldig.
- * habit: { name, icon, color, daypart, startDate, status, cue?, why?, minimalVersion?, graduationDays?, noPlanWeeks?, noPlanWeek? (ouder), trials?, schedules }
+ * habit: { name, icon, color, daypart, startDate, status, cue?, why?, minimalVersion?, reminders?, graduationDays?, noPlanWeeks?, noPlanWeek? (ouder), trials?, schedules }
  */
 export function validateHabit(habit) {
   const errors = [];
@@ -60,6 +61,9 @@ export function validateHabit(habit) {
   for (const field of ['cue', 'why', 'minimalVersion']) {
     if (habit[field] != null && String(habit[field]).length > TEXT_MAX) add(field, 'too_long');
   }
+
+  // de meldingen van de habit (domain/habit-reminders.js)
+  for (const code of validateHabitReminders(habit.reminders)) add('reminders', code);
 
   if (habit.graduationDays != null && !(Number.isInteger(habit.graduationDays) && habit.graduationDays >= 7 && habit.graduationDays <= 365)) {
     add('graduationDays', 'invalid');

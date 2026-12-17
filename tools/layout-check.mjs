@@ -141,6 +141,87 @@ async function growthChecks({ ev, nav, send, sleep }) {
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
 }
 
+/**
+ * Meldingen per habit (docs/MELDINGEN-PER-HABIT.md): het blok in het formulier past op elk formaat met knoppen van minstens 44 px, je kunt er drie
+ * maken, een tijdstip vóór het begin van je dag wordt geweigerd, het opslaan werkt en de detailpagina en de lijst tonen ze. Staat los van de rest:
+ * het zaait zijn eigen habit. Met LAYOUT_ONLY=reminders draait alleen dit onderdeel.
+ */
+async function reminderChecks({ ev, nav, send, sleep }) {
+  const sizes = [['390x844', 390, 844, 100], ['320x568', 320, 568, 100], ['320x568, tekst 200%', 320, 568, 200]];
+  const habitId = await ev(`(async () => {
+    const { state, notifyChanged } = await import('/src/ui/state.js');
+    const habit = await state.repo.saveHabit({ name: 'Koken, een wat langere naam om te zien of het past', icon: '🍳', color: 'c3', daypart: 'evening', status: 'active', startDate: '2026-09-01', endDate: null, graduationDays: 66,
+      maintenance: false, sortOrder: 600, counter: null, createdAt: '2026-09-01T08:00:00.000Z', schedules: [{ effectiveFrom: '2026-09-01', schedule: { type: 'weekdays', weekdays: [2] } }],
+      reminders: [{ time: '18:00', daysBefore: 1, text: 'Moet je nog vlees uit de vriezer halen voor morgen koken?' }] });
+    notifyChanged();
+    return habit.id;
+  })()`);
+  const BLOCK = `(() => {
+    const block = document.querySelector('#habitReminders');
+    const items = [...document.querySelectorAll('.reminder-item')];
+    const controls = [...(block?.querySelectorAll('button, select, input') ?? [])].filter((e) => e.getBoundingClientRect().height > 0);
+    return {
+      found: !!block, items: items.length, overflow: document.documentElement.scrollWidth - innerWidth,
+      wide: [...(block?.querySelectorAll('*') ?? [])].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).length,
+      tiny: controls.filter((e) => e.getBoundingClientRect().height < 43.5).length, controls: controls.length,
+      text: document.querySelector('#reminderText-0')?.value ?? null, addBefore: !!document.querySelector('#reminderAddBefore'), max: !!block?.textContent.includes('hooguit drie'),
+    };
+  })()`;
+  for (const [size, w, h2, zoom] of sizes) {
+    await send('Emulation.setDeviceMetricsOverride', { width: w, height: h2, deviceScaleFactor: 2, mobile: true });
+    await nav(`habits/${habitId}/edit`);
+    await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.documentElement.style.fontSize = '${zoom}%'`);
+    await sleep(400);
+    const one = await ev(BLOCK);
+    check(`Meldingen, formulier · ${size}: het blok staat er met de bestaande melding, past zonder zijwaarts scrollen en alles is minstens 44 px`,
+      one.found && one.items === 1 && one.text === 'Moet je nog vlees uit de vriezer halen voor morgen koken?' && one.overflow <= 0 && one.wide === 0 && one.tiny === 0, JSON.stringify(one));
+    await ev(`document.querySelector('#reminderAddSameDay').click()`);
+    await ev(`document.querySelector('#reminderAddBefore').click()`);
+    await sleep(200);
+    const three = await ev(BLOCK);
+    check(`Meldingen, formulier · ${size}: met drie meldingen past het nog, de knoppen om er een bij te maken zijn weg en dat staat erbij`,
+      three.items === 3 && !three.addBefore && three.max && three.overflow <= 0 && three.wide === 0 && three.tiny === 0, JSON.stringify(three));
+    await ev(`document.querySelectorAll('.reminder-item__remove')[2].click()`);
+    await ev(`document.querySelectorAll('.reminder-item__remove')[1].click()`);
+    await sleep(200);
+    const back = await ev(BLOCK);
+    check(`Meldingen, formulier · ${size}: een melding weghalen werkt (terug naar één) en de knoppen om er een bij te maken komen terug`, back.items === 1 && back.addBefore && !back.max, JSON.stringify(back));
+  }
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  await ev(`document.documentElement.style.fontSize = '100%'`);
+
+  // een tijdstip vóór het begin van je dag wordt geweigerd: je blijft op het formulier en er staat waarom
+  await nav(`habits/${habitId}/edit`);
+  await ev(`(() => { const select = document.querySelector('#reminderTime-0 select'); select.value = '03'; select.dispatchEvent(new Event('change', { bubbles: true })); document.querySelector('.habit-form__form').requestSubmit(); })()`);
+  await sleep(500);
+  const early = await ev(`({ hash: location.hash, error: document.querySelector('#err-reminders')?.textContent ?? '', shown: document.querySelector('#err-reminders')?.hidden === false })`);
+  check('Meldingen, formulier: een tijdstip vóór het begin van je dag wordt niet opgeslagen en de reden staat onder het blok', early.hash.endsWith('/edit') && early.shown && /04:00/.test(early.error), JSON.stringify(early));
+
+  // een taak zonder vaste dag: de uitleg dat de melding pas komt zodra je hem inplant
+  await ev(`document.querySelector('input[name="scheduleType"][value="per_week"]').click()`);
+  await sleep(200);
+  const hint = await ev(`({ shown: document.querySelector('#reminderFlexibleHint')?.hidden === false, text: document.querySelector('#reminderFlexibleHint')?.textContent ?? '' })`);
+  check('Meldingen, formulier: bij een taak zonder vaste dag staat erbij dat de melding komt zodra je hem inplant', hint.shown && /inplant/.test(hint.text), JSON.stringify(hint));
+
+  // opslaan: de meldingen blijven staan (op tijd gesorteerd), de detailpagina en de lijst tonen ze
+  await nav('habits'); // eerst weg: hetzelfde formulier zou de vorige (geweigerde) invoer vasthouden
+  await nav(`habits/${habitId}/edit`);
+  await ev(`(() => { document.querySelector('#reminderAddSameDay').click(); const input = document.querySelector('#reminderText-1'); input.value = 'Tijd om te koken.'; input.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.habit-form__form').requestSubmit(); })()`);
+  await sleep(700);
+  const saved = await ev(`(async () => {
+    const { state } = await import('/src/ui/state.js');
+    const habit = await state.repo.getHabit(${JSON.stringify(habitId)});
+    return { hash: location.hash, reminders: habit.reminders, lines: [...document.querySelectorAll('#detailReminders li')].map((li) => li.textContent), overflow: document.documentElement.scrollWidth - innerWidth };
+  })()`);
+  check('Meldingen: na opslaan staan er twee, de dag ervoor eerst, en de detailpagina toont ze zonder zijwaarts scrollen',
+    saved.reminders?.length === 2 && saved.reminders[0].daysBefore === 1 && saved.reminders[1].text === 'Tijd om te koken.' && saved.lines.length === 2 && /Dag ervoor om 18:00/.test(saved.lines[0]) && saved.overflow <= 0, JSON.stringify(saved));
+  await nav('habits');
+  const row = await ev(`[...document.querySelectorAll('.habit-row')].find((r) => r.textContent.includes('Koken, een wat langere'))?.querySelector('.habit-row__meta')?.textContent ?? ''`);
+  check('Meldingen, Habits: de lijst zegt hoeveel meldingen een habit heeft', /2 meldingen/.test(row), row);
+
+  await ev(`(async () => { const { state, notifyChanged } = await import('/src/ui/state.js'); await state.repo.deleteHabit(${JSON.stringify(habitId)}); notifyChanged(); })()`);
+}
+
 async function main() {
   // de browser krijgt ruim de tijd om op te starten (een trage CI-machine heeft er soms meer dan 10 seconden voor nodig)
   let page = null;
@@ -197,6 +278,11 @@ async function main() {
   await nav('today');
   if (process.env.LAYOUT_ONLY === 'growth') { // alleen het onderdeel Uitbouwen (zie growthChecks)
     await growthChecks({ ev, nav, send, sleep });
+    ws.close();
+    return;
+  }
+  if (process.env.LAYOUT_ONLY === 'reminders') { // alleen het onderdeel Meldingen per habit (zie reminderChecks)
+    await reminderChecks({ ev, nav, send, sleep });
     ws.close();
     return;
   }
@@ -1593,6 +1679,7 @@ async function main() {
     await ev(`document.querySelectorAll('dialog[open]').forEach((d) => d.close())`);
   }
   await growthChecks({ ev, nav, send, sleep });
+  await reminderChecks({ ev, nav, send, sleep });
   await ev(`document.documentElement.style.fontSize = '100%'`);
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
   ws.close();

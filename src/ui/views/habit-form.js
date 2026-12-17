@@ -4,6 +4,7 @@ import { showToast } from '../components/toast.js';
 import { openDialog } from '../components/dialog.js';
 import { stepper } from '../components/stepper.js';
 import { charCounter } from '../components/char-counter.js';
+import { habitRemindersField } from '../components/habit-reminders-field.js';
 import { nl } from '../../content/nl.js';
 import { ValidationError } from '../../data/repository.js';
 import { applyHabitForm } from '../../app/actions.js';
@@ -163,7 +164,7 @@ async function mount(root, id, templateKey = null, intro = false) {
     ...TYPES.map((type) => h('label', { class: 'segmented__item' },
       h('input', {
         class: 'choice__input', type: 'radio', name: 'scheduleType', value: type, checked: type === form.type,
-        onchange: () => { form.type = type; renderDetails(); renderCounter(); syncDayparts(); },
+        onchange: () => { form.type = type; renderDetails(); renderCounter(); syncDayparts(); remindersField.refresh(); },
       }),
       h('span', { class: 'segmented__face' }, nl.form.scheduleTypes[type]))));
 
@@ -283,6 +284,15 @@ async function mount(root, id, templateKey = null, intro = false) {
   const why = h('textarea', { id: 'why', class: 'input', rows: 2, placeholder: nl.form.whyPlaceholder, 'aria-describedby': 'err-why' }, base.why ?? '');
   const minimal = h('input', { id: 'minimalVersion', class: 'input', type: 'text', value: base.minimalVersion ?? '', placeholder: nl.form.minimalPlaceholder, 'aria-describedby': 'err-minimalVersion' });
 
+  // je eigen meldingen bij de habit (docs/MELDINGEN-PER-HABIT.md)
+  const remindersField = habitRemindersField({
+    initial: base.reminders ?? [],
+    name: () => name.value,
+    isFlexible: () => form.type === 'per_week' || form.type === 'per_month',
+    daypart: () => sortDayparts([...form.dayparts])[0],
+    dayStartHour: state.settings.dayStartHour,
+  });
+
   // habit-coach (docs/HABIT-COACH.md): opt-in per habit voor beheerders (of als de habit al coaching heeft)
   const showCoachField = canUseCoach() || Boolean(existing?.coach);
   const coachRulesInput = h('textarea', {
@@ -316,11 +326,15 @@ async function mount(root, id, templateKey = null, intro = false) {
   async function submit(event) {
     event.preventDefault();
     for (const el of [formError, ...Object.values(errorEls)]) el.hidden = true;
+    if (remindersField.problem()) { // bijvoorbeeld een tijdstip vóór het begin van je dag
+      remindersField.element.querySelector('select, input')?.focus();
+      return;
+    }
 
     const values = {
       name: name.value, icon: chosenIcon, color: radio('color'), daypart: sortDayparts([...form.dayparts])[0], dayparts: sortDayparts([...form.dayparts]),
       startDate: started ? existing.startDate : startDate.value,
-      cue: cue.value, why: why.value, minimalVersion: minimal.value, schedule: buildSchedule(),
+      cue: cue.value, why: why.value, minimalVersion: minimal.value, reminders: remindersField.values(), schedule: buildSchedule(),
       counter: counterAllowed() && form.counterOn
         ? { unit: form.unit, target: String(form.target).trim() === '' ? null : Number(form.target) }
         : null,
@@ -342,7 +356,7 @@ async function mount(root, id, templateKey = null, intro = false) {
   }
 
   function showErrors(errors) {
-    const focusTargets = { name, icon: iconTrigger, color: colorGroup, daypart, dayparts: daypart, startDate, schedule: typeGroup, cue, why, minimalVersion: minimal,
+    const focusTargets = { name, icon: iconTrigger, color: colorGroup, daypart, dayparts: daypart, startDate, schedule: typeGroup, cue, why, minimalVersion: minimal, reminders: remindersField.element,
       counterUnit: counterBox.querySelector('#counterUnit'), counterTarget: counterBox.querySelector('#counterTarget'), counter: counterBox.querySelector('#counterOn'),
       'coach.rules': coachRulesInput };
     let first = null;
@@ -407,6 +421,7 @@ async function mount(root, id, templateKey = null, intro = false) {
       field(nl.form.cue, cue, { id: 'cue', errorField: 'cue', max: TEXT_MAX }),
       field(nl.form.why, why, { id: 'why', errorField: 'why', max: TEXT_MAX }),
       field(nl.form.minimal, minimal, { id: 'minimalVersion', errorField: 'minimalVersion', max: TEXT_MAX }),
+      remindersField.element,
       coachBox,
       extra)),
       formError,

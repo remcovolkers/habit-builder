@@ -9,7 +9,7 @@
 import { config } from '../config.js';
 import * as auth from '../data/auth.js';
 import { deleteAppDevice, deleteSubscription, hasBrowserReminder, saveAppDevice, saveSubscription, sendTestReminder } from '../data/push-remote.js';
-import { base64UrlToBytes, buildReminderSummary, DEFAULT_REMINDER_TIME, notificationHash, rearmDate, validateReminderTime } from '../app/reminder.js';
+import { base64UrlToBytes, buildHabitReminders, buildReminderSummary, DEFAULT_REMINDER_TIME, notificationHash, rearmDate, validateReminderTime } from '../app/reminder.js';
 import { nl } from '../content/nl.js';
 import { showToast } from './components/toast.js';
 import { isNativeApp, nativePlugin } from '../native.js';
@@ -18,6 +18,7 @@ import { onChanged, state } from './state.js';
 
 const TIME_KEY = 'hb-reminder-time';
 const NOTIFY_KEYS = { evening: 'hb-notify-evening', review: 'hb-notify-review' }; // de extra meldingen (avond, weekreview), per toestel; standaard uit
+const HABIT_USED_KEY = 'hb-habit-reminders-used'; // er zijn ooit meldingen van habits naar de server gegaan: dan sturen we de lijst ook als hij leeg is, zodat oude verdwijnen
 const TOKEN_KEY = 'hb-fcm-token'; // het FCM-token van dit toestel, zolang de herinnering aanstaat (alleen in de app)
 /** Het meldingskanaal; de server noemt hetzelfde kanaal in elk bericht (FCM_CHANNEL_ID in de Edge Function). */
 const CHANNEL_ID = 'morning-reminder';
@@ -150,13 +151,31 @@ async function upload(device, time, { rearm = false } = {}) {
   const snapshot = await state.repo.snapshot();
   const summary = buildReminderSummary({ snapshot, today: state.today, settings: state.settings });
   const notify = { evening: reminders.evening, review: reminders.review };
+  const habitReminders = habitRemindersFor(snapshot);
   const common = {
-    client, userId: account.user.id, remindTime: time, timezone: state.settings.timezone, summary, notify,
+    client, userId: account.user.id, remindTime: time, timezone: state.settings.timezone, summary, notify, habitReminders,
     lastNotifiedDate: rearm ? rearmDate({ time, now: new Date(), timeZone: state.settings.timezone }) : undefined,
   };
   if (device.kind === 'app') await saveAppDevice({ ...common, token: device.id });
   else await saveSubscription({ ...common, subscription: device.subscription.toJSON() });
-  lastUploaded = JSON.stringify([device.id, time, state.settings.timezone, summary, notify]);
+  lastUploaded = JSON.stringify([device.id, time, state.settings.timezone, summary, notify, habitReminders ?? null]);
+}
+
+/**
+ * De meldingen van je habits voor de server, of `undefined` als de kolom ongemoeid moet blijven: er zijn er geen en er zijn er nooit geweest.
+ * Zo blijft een server zonder migratie 0013 werken voor wie deze functie niet gebruikt.
+ */
+function habitRemindersFor(snapshot) {
+  const built = buildHabitReminders({ snapshot, today: state.today, now: new Date(), timeZone: state.settings.timezone });
+  const any = Object.keys(built.days).length > 0;
+  let used = false;
+  try {
+    if (any) localStorage.setItem(HABIT_USED_KEY, '1');
+    used = localStorage.getItem(HABIT_USED_KEY) === '1';
+  } catch {
+    used = any;
+  }
+  return any || used ? built : undefined;
 }
 
 let lastUploaded = '';
@@ -170,7 +189,8 @@ export async function syncReminder({ force = false, rearm = false } = {}) {
     if (!device) return;
     const snapshot = await state.repo.snapshot();
     const summary = buildReminderSummary({ snapshot, today: state.today, settings: state.settings });
-    const signature = JSON.stringify([device.id, reminders.time, state.settings.timezone, summary, { evening: reminders.evening, review: reminders.review }]);
+    const habitReminders = habitRemindersFor(snapshot);
+    const signature = JSON.stringify([device.id, reminders.time, state.settings.timezone, summary, { evening: reminders.evening, review: reminders.review }, habitReminders ?? null]);
     if (!force && signature === lastUploaded) return;
     await upload(device, reminders.time, { rearm });
   } catch (error) {
@@ -361,13 +381,13 @@ export async function readPushLog() {
 }
 
 /** Laat de server een melding sturen (met `delaySeconds` pas na een paar seconden). Geeft { ok } of { ok: false, reason }. */
-export async function testReminder({ delaySeconds = 0, kind } = {}) {
+export async function testReminder({ delaySeconds = 0, kind, title, text } = {}) {
   const device = await currentDevice().catch(() => null);
   if (!device) return { ok: false, reason: 'no_device' };
   try {
     await upload(device, reminders.time); // eerst bijwerken: de testtekst komt uit de actuele samenvatting
     const target = device.kind === 'app' ? { token: device.id } : { endpoint: device.id };
-    return await sendTestReminder({ client: await auth.getClient(), ...target, delaySeconds, kind });
+    return await sendTestReminder({ client: await auth.getClient(), ...target, delaySeconds, kind, title, text });
   } catch (error) {
     console.warn('testmelding mislukt', error);
     return { ok: false, reason: 'unknown' };

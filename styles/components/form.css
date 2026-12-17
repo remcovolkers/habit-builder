@@ -116,9 +116,13 @@ select.input {
 }
 
 .choices--week {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
+  flex-wrap: wrap; /* zeven naast elkaar; past een dag bij grote tekst niet meer, dan gaat hij naar een nieuwe rij in plaats van de pagina te verbreden */
   gap: 6px;
+}
+
+.choices--week .choice {
+  flex: 1 0 calc((100% - 36px) / 7 - 0.5px);
 }
 
 .choices--colors {
@@ -219,6 +223,7 @@ select.input {
   position: relative;
   display: flex;
   flex: 1 0 auto;
+  max-width: 100%; /* een lang label blijft binnen de rij, ook bij grote tekst op een smal scherm */
 }
 
 .segmented__face {
@@ -580,6 +585,67 @@ select.input {
 .timepicker__sep {
   font-weight: var(--font-weight-bold);
   font-size: var(--font-size-lg);
+}
+
+/* meldingen bij een habit (formulier en detailpagina): docs/MELDINGEN-PER-HABIT.md */
+.reminder-field__list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.reminder-item {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-card);
+}
+
+.reminder-item__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.reminder-item__when {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.reminder-item__days,
+.reminder-item__time,
+.reminder-item__text {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.reminder-item > .button {
+  justify-self: start;
+}
+
+.reminder-field__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.reminder-field__note {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.detail-reminders {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* een uitklapper in een kaart: een regel die opent (bijvoorbeeld de back-up in Instellingen) */
