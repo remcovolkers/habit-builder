@@ -14,6 +14,7 @@ import { habitRowInfo, isFlexible } from '../../app/habits-overview.js';
 import { byOrder } from '../../app/ordering.js';
 import { habitDayparts, hasMultipleDayparts } from '../../domain/dayparts.js';
 import { scheduleAt } from '../../domain/schedule.js';
+import { canUseCoach } from '../coach-access.js';
 
 export const currentSchedule = (habit, today) => scheduleAt(habit.schedules, today) ?? habit.schedules[0].schedule;
 
@@ -67,6 +68,7 @@ function statusLine(habit, section, info) {
     if (urgent) chips.push(h('span', { class: 'badge badge--risk' }, nl.today.pool.urgentTitle));
   }
   if (section === 'active' && info.trial) chips.push(h('span', { class: 'badge badge--trial' }, nl.trial.badge));
+  if (section === 'active' && info.coached && canUseCoach()) chips.push(h('span', { class: 'badge badge--coach' }, nl.coach.badge));
   if (section === 'active' && info.level) chips.push(h('span', { class: 'habit-row__level' }, nl.automaticity.rowLevel(nl.automaticity.levels[info.level])));
   return chips.length > 0 ? h('span', { class: 'habit-row__status' }, ...chips) : null;
 }

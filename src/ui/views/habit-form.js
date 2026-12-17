@@ -20,6 +20,8 @@ import { habitIcon } from '../components/habit-icon.js';
 import { GUIDE_TYPES } from '../../content/guide.js';
 import { openRhythmGuide } from '../components/rhythm-guide.js';
 import { setFirstTipPending } from '../intro.js';
+import { canUseCoach } from '../coach-access.js';
+import { COACH_RULES_MAX } from '../../domain/coach.js';
 
 const TYPES = ['daily', 'weekdays', 'per_week', 'day_of_month', 'per_month'];
 
@@ -63,6 +65,8 @@ async function mount(root, id, templateKey = null, intro = false) {
     counterOn: Boolean(base.counter),
     unit: base.counter?.unit ?? 'glazen',
     target: base.counter ? (base.counter.target ?? '') : 8,
+    coachOn: existing?.coach?.enabled === true,
+    coachRules: existing?.coach?.rules ?? '',
   };
 
   // --- hulpjes voor velden ----------------------------------------------------------------
@@ -289,6 +293,32 @@ async function mount(root, id, templateKey = null, intro = false) {
     dayStartHour: state.settings.dayStartHour,
   });
 
+  // habit-coach (docs/HABIT-COACH.md): opt-in per habit voor beheerders (of als de habit al coaching heeft)
+  const showCoachField = canUseCoach() || Boolean(existing?.coach);
+  const coachRulesInput = h('textarea', {
+    id: 'coachRules', class: 'input', rows: 3, placeholder: nl.coach.form.rulesPlaceholder,
+    'aria-describedby': 'err-coach.rules',
+    oninput: (e) => { form.coachRules = e.target.value; },
+  }, form.coachRules);
+  const coachSubfields = h('div', { class: 'subfields', hidden: !form.coachOn },
+    h('label', { class: 'field__label', for: 'coachRules' }, nl.coach.form.rulesLabel),
+    coachRulesInput,
+    charCounter(coachRulesInput, COACH_RULES_MAX),
+    errorFor('coach.rules'),
+    h('p', { class: 'field__hint' }, nl.coach.form.rulesHint),
+    h('p', { class: 'field__hint' }, nl.coach.form.privacyHint));
+  const coachBox = showCoachField
+    ? h('fieldset', { class: 'field', id: 'coachFieldset' },
+      h('legend', { class: 'field__label' }, nl.coach.form.title),
+      h('label', { class: 'switch' },
+        h('input', {
+          id: 'coachOn', type: 'checkbox', checked: form.coachOn,
+          onchange: (e) => { form.coachOn = e.target.checked; coachSubfields.hidden = !form.coachOn; },
+        }),
+        h('span', null, nl.coach.form.toggle)),
+      coachSubfields)
+    : null;
+
   const formError = h('p', { class: 'field__error', role: 'alert', hidden: true });
   const radio = (groupName) => root.querySelector(`input[name="${groupName}"]:checked`)?.value ?? '';
 
@@ -308,6 +338,7 @@ async function mount(root, id, templateKey = null, intro = false) {
       counter: counterAllowed() && form.counterOn
         ? { unit: form.unit, target: String(form.target).trim() === '' ? null : Number(form.target) }
         : null,
+      ...(showCoachField ? { coach: { enabled: form.coachOn, rules: form.coachRules } } : {}),
     };
     const sortOrder = Math.max(-1, ...(await repo.listHabits()).map((x) => x.sortOrder ?? 0)) + 1;
     try {
@@ -326,7 +357,8 @@ async function mount(root, id, templateKey = null, intro = false) {
 
   function showErrors(errors) {
     const focusTargets = { name, icon: iconTrigger, color: colorGroup, daypart, dayparts: daypart, startDate, schedule: typeGroup, cue, why, minimalVersion: minimal, reminders: remindersField.element,
-      counterUnit: counterBox.querySelector('#counterUnit'), counterTarget: counterBox.querySelector('#counterTarget'), counter: counterBox.querySelector('#counterOn') };
+      counterUnit: counterBox.querySelector('#counterUnit'), counterTarget: counterBox.querySelector('#counterTarget'), counter: counterBox.querySelector('#counterOn'),
+      'coach.rules': coachRulesInput };
     let first = null;
     for (const { field: key, code, detail } of errors) {
       const message = nl.form.errors[key]?.[code] ?? detail ?? nl.app.loadError;
@@ -390,6 +422,7 @@ async function mount(root, id, templateKey = null, intro = false) {
       field(nl.form.why, why, { id: 'why', errorField: 'why', max: TEXT_MAX }),
       field(nl.form.minimal, minimal, { id: 'minimalVersion', errorField: 'minimalVersion', max: TEXT_MAX }),
       remindersField.element,
+      coachBox,
       extra)),
       formError,
       h('div', { class: 'form__actions' },

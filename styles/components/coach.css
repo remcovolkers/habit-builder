@@ -1,0 +1,292 @@
+/* Habit-coach (docs/HABIT-COACH.md): kaart op detailpagina, compacte strook op Vandaag en reflectiedialoog */
+
+.badge--coach {
+  justify-self: start;
+  background: var(--color-accent-16);
+  color: var(--color-accent);
+}
+
+/* ---- compacte strook onder de kaart op Vandaag ---- */
+.habit-card__coach {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-accent-10);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-button);
+  font-size: var(--font-size-sm);
+}
+
+.habit-card__coach-plan {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.habit-card__coach-plan-text {
+  flex: 1 1 11rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.habit-card__coach-signal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.habit-card__coach-signal-text {
+  flex: 1 1 11rem;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.habit-card__coach-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---- kaart op de detailpagina ---- */
+.coach-card {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.coach-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.coach-card__rules,
+.coach-card__signal,
+.coach-card__rest {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.coach-card__rules {
+  padding: var(--space-3);
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-button);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+}
+
+.coach-card__plan {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-accent-10);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+}
+
+.coach-card__plan-text {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+.coach-card__actions,
+.coach-card__foot,
+.coach-card__feedback-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.coach-card__sessions {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-card__session {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-button);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.coach-card__session-plan {
+  margin: 0;
+  color: var(--color-accent-tint);
+  font-size: var(--font-size-xs);
+}
+
+/* ---- reflectiedialoog (sheet) ---- */
+.dialog--coach[open] {
+  display: flex;
+  flex-direction: column;
+  max-height: 88svh;
+  overflow: hidden;
+}
+
+.dialog--coach .coach-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
+.coach-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: var(--space-1);
+}
+
+.coach-sheet__feedback {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-button);
+}
+
+.coach-sheet__feedback-title {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.coach-sheet__feedback-plan {
+  margin: 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.coach-sheet__messages {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.coach-msg {
+  max-width: 92%;
+  padding: var(--space-3);
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.coach-msg--model {
+  justify-self: start;
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline-strong);
+  color: var(--color-text);
+}
+
+.coach-msg--user {
+  justify-self: end;
+  background: var(--color-accent-16);
+  border: 1px solid var(--color-border);
+  color: var(--color-text);
+}
+
+.coach-sheet__status {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-button);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.coach-sheet__quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.coach-sheet__chip {
+  min-height: var(--size-tap);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface-solid);
+  border: 1px solid var(--color-hairline-strong);
+  border-radius: var(--radius-pill);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.coach-sheet__chip:hover:not(:disabled) {
+  border-color: var(--color-border);
+  background: var(--color-accent-10);
+}
+
+.coach-sheet__chip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.coach-sheet__plan-box {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-accent-10);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+}
+
+.coach-sheet__composer {
+  flex: none;
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-hairline);
+}
+
+.coach-sheet__composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.dialog--coach .dialog__actions {
+  flex: none;
+  margin-top: var(--space-2);
+}
+
+/* [hidden] moet altijd winnen van flex/grid/inline-flex op componenten binnen het blad en het coach-formulierblok */
+.coach-sheet [hidden],
+#coachFieldset [hidden],
+.form [hidden] {
+  display: none !important;
+}

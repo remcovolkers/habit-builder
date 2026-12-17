@@ -4,6 +4,7 @@ import { isValidDate } from './dates.js';
 import { validateSchedules } from './schedule.js';
 import { validateGoal } from './growth.js';
 import { validateTrials } from './trial.js';
+import { validateCoach } from './coach.js';
 import { validateHabitReminders } from './habit-reminders.js';
 
 export const DAYPARTS = Object.freeze(['morning', 'afternoon', 'evening', 'anytime']);
@@ -53,6 +54,9 @@ export function validateHabit(habit) {
 
   // proeven "zonder app" (domain/trial.js)
   for (const error of validateTrials(habit.trials)) add(error.field, error.code);
+
+  // habit-coach: eigen afspraken, actieplan en samenvattingen (domain/coach.js)
+  for (const error of validateCoach(habit.coach)) errors.push(error);
 
   for (const field of ['cue', 'why', 'minimalVersion']) {
     if (habit[field] != null && String(habit[field]).length > TEXT_MAX) add(field, 'too_long');

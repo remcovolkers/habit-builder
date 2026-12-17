@@ -7,6 +7,7 @@ import { donePartsOf, habitDayparts, hasMultipleDayparts } from '../domain/daypa
 import { effectiveDaypart, moveTargets, movesOn } from '../domain/daymoves.js';
 import { paceOn } from '../domain/pace.js';
 import { growthView, isGrowing } from '../domain/growth.js';
+import { activePlanForToday, coachSignal, isCoached } from '../domain/coach.js';
 import { isTight } from '../domain/tight.js';
 import { isOnTrial } from '../domain/trial.js';
 import { canBackfill } from '../domain/rules.js';
@@ -89,7 +90,20 @@ export function buildDayView({ snapshot, date, today, prepared = null, agenda = 
   // een habit die uitbouwt toont zijn trede en zijn ideaal op de kaart (domain/growth.js)
   const withGrowth = (entry) => (isGrowing(entry.habit) ? { ...entry, growth: growthView(entry.habit, date) } : entry);
 
-  const entries = [...day.scheduled, ...day.planned].map(attach).filter((e) => !isOnTrial(e.habit, date)).map(withAutomaticity).map(withWont).map(withGrowth).sort(byHabitOrder);
+  // habit-coach (docs/HABIT-COACH.md): het actieve actieplan (eerste 3 dagen) en een eventueel open verslappingssignaal op vandaag
+  const skipDays = snapshot.skipDays ?? [];
+  const bundleById = new Map(bundles.map((b) => [b.habit.id, b]));
+  const withCoach = (entry) => {
+    if (!isCoached(entry.habit)) return entry;
+    const bundle = bundleById.get(entry.habitId) ?? { checkIns: [], pauses: [] };
+    const activePlan = activePlanForToday(entry.habit, date);
+    const signal = date === today
+      ? coachSignal({ habit: entry.habit, checkIns: bundle.checkIns, pauses: bundle.pauses, skipDays, reasons, today })
+      : null;
+    return { ...entry, coach: { enabled: true, activePlan, signal } };
+  };
+
+  const entries = [...day.scheduled, ...day.planned].map(attach).filter((e) => !isOnTrial(e.habit, date)).map(withAutomaticity).map(withWont).map(withGrowth).map(withCoach).sort(byHabitOrder);
 
   // Een habit met meerdere dagdelen staat in elk dagdeel, met een eigen vinkje: `part` is het dagdeel van deze kaart, `partDone` of dat gedaan is,
   // en `doneToday` volgt dat dagdeel (zodat de teller per dagdeel klopt). `partsDone` en `partsTotal` zijn de stand van de hele dag.

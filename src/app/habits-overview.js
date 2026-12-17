@@ -4,6 +4,7 @@ import { scheduleAt } from '../domain/schedule.js';
 import { computeUnits } from '../domain/units.js';
 import { levelOf } from '../domain/automaticity.js';
 import { isOnTrial } from '../domain/trial.js';
+import { isCoached } from '../domain/coach.js';
 import { statsForHabit } from './habit-detail.js';
 
 /** Is dit een flexibele taak: N× per week of N× per maand, zonder vaste dag? */
@@ -39,5 +40,5 @@ export function habitRowInfo({ habit, snapshot, today }) {
       };
     }
   }
-  return { phase, period, level: latestRating ? levelOf(latestRating.score) : null, trial: isOnTrial(habit, today) };
+  return { phase, period, level: latestRating ? levelOf(latestRating.score) : null, trial: isOnTrial(habit, today), coached: isCoached(habit) };
 }

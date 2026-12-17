@@ -5,6 +5,8 @@ import { icon } from '../svg.js';
 import { tapProps } from '../tap-to-check.js';
 import { nl } from '../../content/nl.js';
 import { growthStrip } from './growth-card.js';
+import { coachStrip } from './coach-sheet.js';
+import { canUseCoach } from '../coach-access.js';
 import { relativeDayLabel } from '../../app/format.js';
 
 export function entryState(entry) {
@@ -76,7 +78,7 @@ function counterControl(entry, { canLog, onAdjust }) {
  * Eén habit in de lijst van vandaag: icoon, naam, afvinkknop (of teller) en een menu voor meer acties. Tikken op de kaart zelf vinkt ook af (niet bij een teller:
  * daar is een tik op de kaart geen duidelijk antwoord, je gebruikt + en −).
  */
-export function habitCard(entry, { canLog, today = null, onToggle, onMore, onAdjust, onRate, onCues = () => {}, onLate }) {
+export function habitCard(entry, { canLog, today = null, onToggle, onMore, onAdjust, onRate, onCues = () => {}, onLate, onCoach = null, onPlanDone = null }) {
   const { habit } = entry;
   // dezelfde habit staat bij meerdere dagdelen op de pagina: de sleutel voor de focus (live.js) moet per kaart verschillen
   const key = (name) => `${name}:${habit.id}${entry.part ? `:${entry.part}` : ''}`;
@@ -115,11 +117,11 @@ export function habitCard(entry, { canLog, today = null, onToggle, onMore, onAdj
     onclick: () => onMore(entry),
   }, '⋯'),
   isCounter ? counterControl(entry, { canLog, onAdjust }) : null,
-  extras(entry, state, { canLog, onRate, onCues, onLate }));
+  extras(entry, state, { canLog, onRate, onCues, onLate, onCoach, onPlanDone }));
 }
 
-/** Onder de kaart over de volle breedte: het herstelmoment (alleen als de habit nog open staat), "te laat", het automatisme-cijfer en de notitie van vandaag. */
-function extras(entry, state, { canLog, onRate, onCues, onLate }) {
+/** Onder de kaart over de volle breedte: het herstelmoment (alleen als de habit nog open staat), "te laat", het automatisme-cijfer, de coach-strook en de notitie van vandaag. */
+function extras(entry, state, { canLog, onRate, onCues, onLate, onCoach, onPlanDone }) {
   const { habit } = entry;
   const blocks = [];
   if (entry.recovery === true && state === 'open') {
@@ -140,6 +142,10 @@ function extras(entry, state, { canLog, onRate, onCues, onLate }) {
       }, nl.today.late.button)));
   }
   if (entry.growth && !entry.growth.completed) blocks.push(growthStrip(entry.growth)); // een habit die uitbouwt: de trede en het ideaal
+  if (canUseCoach() && entry.coach && onCoach && onPlanDone) {
+    const strip = coachStrip(entry, state, { canLog, onOpen: onCoach, onPlanDone });
+    if (strip) blocks.push(strip);
+  }
   if (entry.wontToday) {
     // "ga ik niet doen": de reden en, als er een is, het plan
     const { reason, note, plan } = entry.wontToday;
