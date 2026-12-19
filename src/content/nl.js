@@ -1732,6 +1732,7 @@ export const nl = {
     sheet: {
       title: (name) => `Coach · ${name}`,
       loading: 'Coach kijkt even mee…',
+      retry: 'Opnieuw proberen',
       inputLabel: 'Jouw reactie',
       inputPlaceholder: 'Vertel kort wat er speelde of wat morgen anders kan…',
       send: 'Versturen',

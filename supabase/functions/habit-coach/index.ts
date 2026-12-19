@@ -26,7 +26,7 @@ export const MAX_PLAN_LEN = 200;
 export const MAX_SUMMARY_LEN = 240;
 export const MAX_QUICK_REPLIES = 3;
 export const MAX_QUICK_REPLY_LEN = 60;
-export const TIMEOUT_MS = 20_000;
+export const TIMEOUT_MS = 30_000;
 
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
@@ -159,8 +159,8 @@ export function buildGeminiRequest({ model = DEFAULT_MODEL, context, messages, f
     system_instruction: buildSystemInstruction(context, { finalize }),
     input,
     generation_config: {
-      temperature: 0.7,
-      max_output_tokens: 700,
+      thinking_level: 'low',
+      max_output_tokens: 1500,
     },
     response_format: {
       type: 'text',
@@ -186,10 +186,12 @@ function extractModelText(data) {
         if (trailing.length > 0) break;
         continue;
       }
-      const text = (step.content ?? [])
-        .filter((item) => item?.type === 'text' && typeof item.text === 'string')
-        .map((item) => item.text)
-        .join('');
+      const text = typeof step.content === 'string'
+        ? step.content
+        : (step.content ?? [])
+          .filter((item) => item?.type === 'text' && typeof item.text === 'string')
+          .map((item) => item.text)
+          .join('');
       if (text) trailing.unshift(text);
     }
     if (trailing.length > 0) return trailing.join('').trim();
@@ -254,15 +256,30 @@ export async function callGemini({ apiKey, requestBody, fetchImpl = fetch, timeo
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(requestBody),
     });
-    if (response.status === 429) return { ok: false, reason: 'rate_limited' };
-    if (!response.ok) return { ok: false, reason: 'unavailable' };
+    if (response.status === 429) return { ok: false, reason: 'rate_limited', code: 'gemini_429' };
+    if (!response.ok) {
+      const errBody = await response.json().catch(() => null);
+      const errStatus = typeof errBody?.error?.status === 'string' ? errBody.error.status : null;
+      const errMessage = typeof errBody?.error?.message === 'string' ? errBody.error.message.slice(0, 160) : null;
+      console.error('habit-coach gemini error', { httpStatus: response.status, status: errStatus, message: errMessage });
+      const code = `gemini_${response.status}${errStatus ? `_${errStatus.toLowerCase()}` : ''}`;
+      return { ok: false, reason: 'unavailable', code };
+    }
     const data = await response.json().catch(() => null);
     const parsed = parseGeminiReply(data);
-    if (!parsed) return { ok: false, reason: 'unavailable' };
+    if (!parsed) {
+      const stepTypes = Array.isArray(data?.steps) ? data.steps.map((s) => s?.type ?? 'unknown') : [];
+      console.error('habit-coach empty reply', { status: data?.status ?? null, stepTypes });
+      return { ok: false, reason: 'unavailable', code: 'gemini_empty' };
+    }
     return { ok: true, ...parsed };
   } catch (error) {
-    if (error?.name === 'AbortError') return { ok: false, reason: 'timeout' };
-    return { ok: false, reason: 'unavailable' };
+    if (error?.name === 'AbortError') {
+      console.error('habit-coach gemini timeout', { timeoutMs });
+      return { ok: false, reason: 'timeout', code: 'gemini_timeout' };
+    }
+    console.error('habit-coach gemini network error', { name: error?.name ?? 'Error' });
+    return { ok: false, reason: 'unavailable', code: 'gemini_network' };
   } finally {
     clearTimeout(timer);
   }
@@ -310,8 +327,8 @@ export async function handleRequest(request, { env, fetchImpl = fetch, limiter =
   const requestBody = buildGeminiRequest({ model, ...validated });
   const outcome = await callGemini({ apiKey, requestBody, fetchImpl, timeoutMs });
   if (!outcome.ok) {
-    const status = outcome.reason === 'rate_limited' ? 429 : 502;
-    return json(status, { ok: false, reason: outcome.reason });
+    const status = outcome.reason === 'rate_limited' ? 429 : outcome.reason === 'timeout' ? 504 : 502;
+    return json(status, { ok: false, reason: outcome.reason, ...(outcome.code ? { code: outcome.code } : {}) });
   }
   return json(200, {
     ok: true,

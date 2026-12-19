@@ -124,6 +124,9 @@ test('habit-coach: stuurt systeeminstructie met uitzonderingen-regel naar Gemini
   const sent = JSON.parse(geminiCall.init.body);
   assert.equal(sent.model, 'gemini-4-hydrogen');
   assert.equal(sent.store, false);
+  assert.equal(sent.generation_config.thinking_level, 'low');
+  assert.equal(sent.generation_config.max_output_tokens, 1500);
+  assert.equal('temperature' in sent.generation_config, false, 'v1 GenerationConfig ondersteunt geen temperature');
   assert.equal(sent.response_format.mime_type, 'application/json');
   assert.equal(sent.input[0].type, 'user_input');
   assert.match(sent.system_instruction, /intentional_exception/);
@@ -152,11 +155,23 @@ test('habit-coach: rate limit geeft 429 en Gemini-fout of codeblok-JSON wordt ne
   });
   assert.equal(plain.reply, 'Gewoon een nette zin zonder JSON.');
 
-  // Gemini 503 -> 502 unavailable
-  const down = fakeNetwork({ gemini: () => new Response('down', { status: 503 }) });
+  // Gemini 503 -> 502 unavailable met diagnostische code (zonder persoonsgegevens)
+  const down = fakeNetwork({ gemini: () => new Response(JSON.stringify({ error: { status: 'UNAVAILABLE', message: 'overloaded' } }), { status: 503 }) });
   const r502 = await coachFn.handleRequest(post({ context: CONTEXT }), { env: ENV, fetchImpl: down.fetchImpl, limiter: coachFn.createRateLimiter(5) });
   assert.equal(r502.status, 502);
-  assert.equal((await r502.json()).reason, 'unavailable');
+  const r502Body = await r502.json();
+  assert.equal(r502Body.reason, 'unavailable');
+  assert.equal(r502Body.code, 'gemini_503_unavailable');
+
+  // Gemini timeout -> 504 timeout
+  const timedOut = fakeNetwork({
+    gemini: () => Promise.reject(Object.assign(new Error('aborted'), { name: 'AbortError' })),
+  });
+  const r504 = await coachFn.handleRequest(post({ context: CONTEXT }), { env: ENV, fetchImpl: timedOut.fetchImpl, limiter: coachFn.createRateLimiter(5) });
+  assert.equal(r504.status, 504);
+  const r504Body = await r504.json();
+  assert.equal(r504Body.reason, 'timeout');
+  assert.equal(r504Body.code, 'gemini_timeout');
 });
 
 test('coach-remote: vertaalt statuscodes en antwoorden schoon voor de UI', async () => {
@@ -172,4 +187,16 @@ test('coach-remote: vertaalt statuscodes en antwoorden schoon voor de UI', async
   assert.equal((await askHabitCoach({ client: clientWith({ data: null, error: { context: { status: 403 } } }), context: CONTEXT })).reason, 'forbidden');
   assert.equal((await askHabitCoach({ client: clientWith({ data: null, error: { context: { status: 429 } } }), context: CONTEXT })).reason, 'rate_limited');
   assert.equal((await askHabitCoach({ client: clientWith({ data: null, error: { context: { status: 404 } } }), context: CONTEXT })).reason, 'not_deployed');
+  assert.equal((await askHabitCoach({ client: clientWith({ data: null, error: { context: { status: 504 } } }), context: CONTEXT })).reason, 'timeout');
+  const fromBody = await askHabitCoach({
+    client: clientWith({
+      data: null,
+      error: {
+        context: new Response(JSON.stringify({ ok: false, reason: 'timeout', code: 'gemini_timeout' }), { status: 502 }),
+      },
+    }),
+    context: CONTEXT,
+  });
+  assert.equal(fromBody.reason, 'timeout');
+  assert.equal(fromBody.code, 'gemini_timeout');
 });
