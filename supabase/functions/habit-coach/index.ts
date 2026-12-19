@@ -8,14 +8,15 @@
 //
 // Geheimen (Edge Functions → Secrets), nooit in de repo:
 //   GEMINI_API_KEY       de sleutel van Google AI Studio (verplicht)
-//   GEMINI_MODEL         optioneel, standaard 'gemini-4-hydrogen' (bv. 'gemini-4-neon' of 'gemini-3.5-flash-lite')
+//   GEMINI_MODEL         optioneel, standaard 'gemini-helium' (bv. 'gemini-4-neon' of 'gemini-3.5-flash-lite')
 //   COACH_DAILY_LIMIT    optioneel, standaard 25 berichten per gebruiker per UTC-dag
 // SUPABASE_URL en SUPABASE_ANON_KEY zet Supabase zelf in de omgeving van de functie.
 //
 // Privacy: de functie gebruikt de moderne Gemini Interactions API (`v1/interactions`) met `store: false`,
 // en bewaart of logt zelf geen habitnamen, afspraken, check-ins of berichten.
 
-export const DEFAULT_MODEL = 'gemini-4-hydrogen';
+export const DEFAULT_MODEL = 'gemini-helium';
+export const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 export const INTERACTIONS_URL = 'https://generativelanguage.googleapis.com/v1/interactions';
 export const DEFAULT_DAILY_LIMIT = 25;
 export const MAX_BODY_BYTES = 24 * 1024;
@@ -26,7 +27,8 @@ export const MAX_PLAN_LEN = 200;
 export const MAX_SUMMARY_LEN = 240;
 export const MAX_QUICK_REPLIES = 3;
 export const MAX_QUICK_REPLY_LEN = 60;
-export const TIMEOUT_MS = 30_000;
+export const TIMEOUT_MS = 18_000;
+export const FALLBACK_TIMEOUT_MS = 12_000;
 
 const MODEL_RE = /^[a-z0-9][a-z0-9._-]{1,63}$/i;
 
@@ -139,6 +141,8 @@ export const COACH_RESPONSE_SCHEMA = Object.freeze({
 
 const stepOf = (type, text) => ({ type, content: [{ type: 'text', text }] });
 
+const thinkingLevelFor = (model) => (/-flash-lite\b/i.test(model) ? 'minimal' : 'low');
+
 /** Bouwt het verzoek voor de Gemini Interactions API (`POST /v1/interactions`, stateless met `store: false`). */
 export function buildGeminiRequest({ model = DEFAULT_MODEL, context, messages, finalize }) {
   const input = messages.length === 0
@@ -159,7 +163,7 @@ export function buildGeminiRequest({ model = DEFAULT_MODEL, context, messages, f
     system_instruction: buildSystemInstruction(context, { finalize }),
     input,
     generation_config: {
-      thinking_level: 'low',
+      thinking_level: thinkingLevelFor(model),
       max_output_tokens: 1500,
     },
     response_format: {
@@ -247,6 +251,7 @@ async function isAdminUser({ url, key, token, fetchImpl }) {
 
 /** Roept de Gemini Interactions API (`POST /v1/interactions`) aan met een tijdslimiet. */
 export async function callGemini({ apiKey, requestBody, fetchImpl = fetch, timeoutMs = TIMEOUT_MS }) {
+  const model = requestBody?.model ?? null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -256,36 +261,43 @@ export async function callGemini({ apiKey, requestBody, fetchImpl = fetch, timeo
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
       body: JSON.stringify(requestBody),
     });
-    if (response.status === 429) return { ok: false, reason: 'rate_limited', code: 'gemini_429' };
+    if (response.status === 429) {
+      console.error('habit-coach gemini rate_limited', { model });
+      return { ok: false, reason: 'rate_limited', code: 'gemini_429', retryable: true };
+    }
     if (!response.ok) {
       const errBody = await response.json().catch(() => null);
-      const errStatus = typeof errBody?.error?.status === 'string' ? errBody.error.status : null;
+      const rawStatus = typeof errBody?.error?.status === 'string'
+        ? errBody.error.status
+        : typeof errBody?.error?.code === 'string'
+          ? errBody.error.code
+          : null;
       const errMessage = typeof errBody?.error?.message === 'string' ? errBody.error.message.slice(0, 160) : null;
-      console.error('habit-coach gemini error', { httpStatus: response.status, status: errStatus, message: errMessage });
-      const code = `gemini_${response.status}${errStatus ? `_${errStatus.toLowerCase()}` : ''}`;
-      return { ok: false, reason: 'unavailable', code };
+      console.error('habit-coach gemini error', { model, httpStatus: response.status, status: rawStatus, message: errMessage });
+      const code = `gemini_${response.status}${rawStatus ? `_${rawStatus.toLowerCase()}` : ''}`;
+      return { ok: false, reason: 'unavailable', code, retryable: response.status >= 500 };
     }
     const data = await response.json().catch(() => null);
     const parsed = parseGeminiReply(data);
     if (!parsed) {
       const stepTypes = Array.isArray(data?.steps) ? data.steps.map((s) => s?.type ?? 'unknown') : [];
-      console.error('habit-coach empty reply', { status: data?.status ?? null, stepTypes });
-      return { ok: false, reason: 'unavailable', code: 'gemini_empty' };
+      console.error('habit-coach empty reply', { model, status: data?.status ?? null, stepTypes });
+      return { ok: false, reason: 'unavailable', code: 'gemini_empty', retryable: false };
     }
     return { ok: true, ...parsed };
   } catch (error) {
     if (error?.name === 'AbortError') {
-      console.error('habit-coach gemini timeout', { timeoutMs });
-      return { ok: false, reason: 'timeout', code: 'gemini_timeout' };
+      console.error('habit-coach gemini timeout', { model, timeoutMs });
+      return { ok: false, reason: 'timeout', code: 'gemini_timeout', retryable: true };
     }
-    console.error('habit-coach gemini network error', { name: error?.name ?? 'Error' });
-    return { ok: false, reason: 'unavailable', code: 'gemini_network' };
+    console.error('habit-coach gemini network error', { model, name: error?.name ?? 'Error' });
+    return { ok: false, reason: 'unavailable', code: 'gemini_network', retryable: true };
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function handleRequest(request, { env, fetchImpl = fetch, limiter = null, now = Date.now(), timeoutMs = TIMEOUT_MS } = {}) {
+export async function handleRequest(request, { env, fetchImpl = fetch, limiter = null, now = Date.now(), timeoutMs = TIMEOUT_MS, fallbackTimeoutMs = FALLBACK_TIMEOUT_MS } = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (request.method !== 'POST') return json(405, { ok: false, reason: 'method_not_allowed' });
 
@@ -323,16 +335,32 @@ export async function handleRequest(request, { env, fetchImpl = fetch, limiter =
   const quota = activeLimiter.check(userId, now);
   if (!quota.ok) return json(429, { ok: false, reason: 'rate_limited' });
 
-  const model = pickModel(env.GEMINI_MODEL);
-  const requestBody = buildGeminiRequest({ model, ...validated });
-  const outcome = await callGemini({ apiKey, requestBody, fetchImpl, timeoutMs });
+  const primaryModel = pickModel(env.GEMINI_MODEL);
+  let usedModel = primaryModel;
+  let outcome = await callGemini({
+    apiKey,
+    requestBody: buildGeminiRequest({ model: primaryModel, ...validated }),
+    fetchImpl,
+    timeoutMs,
+  });
+  // Bij tijdelijke drukte/timeout op het primaire model direct uitwijken naar het snelle fallback-model.
+  if (!outcome.ok && outcome.retryable && primaryModel !== FALLBACK_MODEL) {
+    console.warn('habit-coach fallback', { from: primaryModel, to: FALLBACK_MODEL, code: outcome.code });
+    usedModel = FALLBACK_MODEL;
+    outcome = await callGemini({
+      apiKey,
+      requestBody: buildGeminiRequest({ model: FALLBACK_MODEL, ...validated }),
+      fetchImpl,
+      timeoutMs: fallbackTimeoutMs,
+    });
+  }
   if (!outcome.ok) {
     const status = outcome.reason === 'rate_limited' ? 429 : outcome.reason === 'timeout' ? 504 : 502;
     return json(status, { ok: false, reason: outcome.reason, ...(outcome.code ? { code: outcome.code } : {}) });
   }
   return json(200, {
     ok: true,
-    model,
+    model: usedModel,
     reply: outcome.reply,
     quickReplies: outcome.quickReplies,
     suggestedPlan: outcome.suggestedPlan,

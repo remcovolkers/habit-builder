@@ -107,12 +107,12 @@ test('habit-coach: stuurt systeeminstructie met uitzonderingen-regel naar Gemini
   const limiter = coachFn.createRateLimiter(5);
   const res = await coachFn.handleRequest(
     post({ context: CONTEXT, messages: [] }),
-    { env: { ...ENV, GEMINI_MODEL: 'gemini-4-hydrogen' }, fetchImpl: net.fetchImpl, limiter },
+    { env: ENV, fetchImpl: net.fetchImpl, limiter },
   );
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.ok, true);
-  assert.equal(body.model, 'gemini-4-hydrogen');
+  assert.equal(body.model, 'gemini-helium');
   assert.match(body.reply, /grote lunch/);
   assert.equal(body.quickReplies.length, 3);
   assert.equal(body.suggestedPlan, 'Morgen alleen water en koffie tot 18:00.');
@@ -122,7 +122,7 @@ test('habit-coach: stuurt systeeminstructie met uitzonderingen-regel naar Gemini
   assert.equal(geminiCall.url, 'https://generativelanguage.googleapis.com/v1/interactions');
   assert.equal(geminiCall.init.headers['x-goog-api-key'], 'test-gemini-key');
   const sent = JSON.parse(geminiCall.init.body);
-  assert.equal(sent.model, 'gemini-4-hydrogen');
+  assert.equal(sent.model, 'gemini-helium');
   assert.equal(sent.store, false);
   assert.equal(sent.generation_config.thinking_level, 'low');
   assert.equal(sent.generation_config.max_output_tokens, 1500);
@@ -132,6 +132,45 @@ test('habit-coach: stuurt systeeminstructie met uitzonderingen-regel naar Gemini
   assert.match(sent.system_instruction, /intentional_exception/);
   assert.match(sent.system_instruction, /KLAAG HIER NOOIT OVER/);
   assert.match(sent.system_instruction, /Vriendenweekend/);
+});
+
+test('habit-coach: wijkt bij 503 of timeout op het primaire model automatisch uit naar gemini-3.5-flash-lite', async () => {
+  const modelsSeen = [];
+  const thinkingSeen = [];
+  const fallbackOk = fakeNetwork({
+    gemini: (_url, init) => {
+      const sent = JSON.parse(init.body);
+      modelsSeen.push(sent.model);
+      thinkingSeen.push(sent.generation_config.thinking_level);
+      if (sent.model === 'gemini-helium') {
+        return new Response(JSON.stringify({ error: { code: 'overloaded', message: 'high demand' } }), { status: 503 });
+      }
+      return new Response(JSON.stringify({
+        id: 'int_fallback',
+        status: 'completed',
+        steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ reply: 'Fallback antwoord.', quickReplies: [], suggestedPlan: null, summary: null }) }] }],
+      }), { status: 200 });
+    },
+  });
+  const res = await coachFn.handleRequest(post({ context: CONTEXT }), { env: ENV, fetchImpl: fallbackOk.fetchImpl, limiter: coachFn.createRateLimiter(5) });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.model, 'gemini-3.5-flash-lite');
+  assert.equal(body.reply, 'Fallback antwoord.');
+  assert.deepEqual(modelsSeen, ['gemini-helium', 'gemini-3.5-flash-lite']);
+  assert.deepEqual(thinkingSeen, ['low', 'minimal']);
+
+  // Bij een 400 (ongeldige aanvraag) wordt NIET onnodig teruggevallen op het fallback-model
+  const calls400 = [];
+  const badReq = fakeNetwork({
+    gemini: (_url, init) => {
+      calls400.push(JSON.parse(init.body).model);
+      return new Response(JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: 'bad' } }), { status: 400 });
+    },
+  });
+  const r400 = await coachFn.handleRequest(post({ context: CONTEXT }), { env: ENV, fetchImpl: badReq.fetchImpl, limiter: coachFn.createRateLimiter(5) });
+  assert.equal(r400.status, 502);
+  assert.deepEqual(calls400, ['gemini-helium']);
 });
 
 test('habit-coach: rate limit geeft 429 en Gemini-fout of codeblok-JSON wordt netjes afgehandeld', async () => {
@@ -177,7 +216,7 @@ test('habit-coach: rate limit geeft 429 en Gemini-fout of codeblok-JSON wordt ne
 test('coach-remote: vertaalt statuscodes en antwoorden schoon voor de UI', async () => {
   const clientWith = (res) => ({ functions: { invoke: async () => res } });
   const ok = await askHabitCoach({
-    client: clientWith({ data: { ok: true, reply: 'Hoi', quickReplies: ['Ja'], suggestedPlan: 'Plan', summary: 'Sam', model: 'gemini-4-hydrogen' }, error: null }),
+    client: clientWith({ data: { ok: true, reply: 'Hoi', quickReplies: ['Ja'], suggestedPlan: 'Plan', summary: 'Sam', model: 'gemini-helium' }, error: null }),
     context: CONTEXT,
   });
   assert.equal(ok.ok, true);

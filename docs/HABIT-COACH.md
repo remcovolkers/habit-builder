@@ -10,7 +10,7 @@ Status: **gebouwd op `feature/habit-coach`** (vanaf `develop`, nog niet in produ
 - **Dialoog + concreet actieplan, compact bewaard:** ruimte voor een korte, stevige reflectiedialoog (via Gemini) die pusht om zo snel mogelijk weer *on track* te komen en uitmondt in één concreet actieplan. Alleen je afspraken, het actieve actieplan en compacte sessiesamenvattingen worden op het habit-record bewaard en gesynct (geen nieuwe collectie of databasemigratie).
 - **Ochtendmelding:** de coach lift mee op de bestaande ochtendmelding zodra `coachDue > 0` (neutraal, zonder habitnaam en altijd `0` op een bewuste skip/pauze).
 - **Actieplan dooft rustig uit na 3 dagen:** een open actieplan op Vandaag blijft zichtbaar tot je op *Gelukt* of *Weg* tikt, en dooft na 3 dagen automatisch rustig uit (blijft terug te zien op de detailpagina).
-- **Model via `GEMINI_MODEL`-secret:** standaard **`gemini-4-hydrogen`** op de stabiele Gemini Interactions API (`POST /v1/interactions`, met `store: false` voor privacy), en via het Supabase-secret direct schakelbaar naar bijv. `gemini-4-neon`, `gemini-4-carbon` of `gemini-3.5-flash-lite`.
+- **Model via `GEMINI_MODEL`-secret:** standaard **`gemini-helium`** op de stabiele Gemini Interactions API (`POST /v1/interactions`, met `store: false` voor privacy) met automatische fallback naar **`gemini-3.5-flash-lite`** bij tijdelijke drukte/timeout, en via het Supabase-secret direct schakelbaar naar bijv. `gemini-4-neon`, `gemini-4-carbon` of `gemini-3.5-flash-lite`.
 - **Alle V1-aanbevelingen meegenomen:** brug vanuit *Ga ik niet doen*, terugkoppeling op het vorige actieplan, snelle notitie-hint bij *Minimaal*/*Overslaan*, offline fallback, snelle reactieknoppen op telefoon en alle consistentiescan-punten.
 - **Branch:** `feature/habit-coach` vanaf `develop`, zodat `feature/meldingen-per-habit` schoon blijft.
 
@@ -71,7 +71,7 @@ Geen zware rule-engine in code, maar een **twee-laags opzet** op elke habit waar
 1. Maak in Supabase Dashboard → **Edge Functions** een nieuwe functie `habit-coach`, zet **Verify JWT** uit (de functie controleert sessie en `app_is_admin()` zelf), en plak de inhoud van [supabase/functions/habit-coach/index.ts](../supabase/functions/habit-coach/index.ts).
 2. Voeg onder **Edge Functions → Secrets** toe:
    - `GEMINI_API_KEY`: jouw API-sleutel uit Google AI Studio (gekoppeld aan je Google AI Pro credits).
-   - `GEMINI_MODEL` *(optioneel)*: standaard `gemini-4-hydrogen`; schakelbaar naar bijv. `gemini-4-neon`, `gemini-4-carbon` of `gemini-3.5-flash-lite` zonder codewijziging.
+   - `GEMINI_MODEL` *(optioneel)*: standaard `gemini-helium` (met automatische fallback naar `gemini-3.5-flash-lite` bij 5xx/timeout); schakelbaar naar bijv. `gemini-4-neon`, `gemini-4-carbon` of `gemini-3.5-flash-lite` zonder codewijziging.
 3. Werk de bestaande Edge Function `send-reminders` bij met [supabase/functions/send-reminders/index.ts](../supabase/functions/send-reminders/index.ts) zodat het 9e getal (`coachDue`) in de ochtendmelding wordt meegenomen.
 
 ---
@@ -156,5 +156,5 @@ Geen zware rule-engine in code, maar een **twee-laags opzet** op elke habit waar
 
 1. **Coach-melding:** meeliften op de bestaande **ochtendmelding** zodra `coachDue > 0`.
 2. **Vervaltermijn actieplan op Vandaag:** automatisch rustig uitdoven na **3 dagen** (blijft op de detailpagina in te zien/af te vinken).
-3. **Gemini-model:** standaard `gemini-4-hydrogen` (via de moderne `v1/interactions`-API met `store: false`), vrij aanpasbaar via Edge Function Secret `GEMINI_MODEL` (bijv. `gemini-4-neon` of `gemini-3.5-flash-lite` met Google AI Pro credits).
+3. **Gemini-model:** standaard `gemini-helium` (via de moderne `v1/interactions`-API met `store: false`, met automatische fallback naar `gemini-3.5-flash-lite`), vrij aanpasbaar via Edge Function Secret `GEMINI_MODEL` (bijv. `gemini-4-neon` of `gemini-3.5-flash-lite` met Google AI Pro credits).
 4. **Alle aanbevolen V1-items en consistentiescan-punten** zijn aangevinkt en worden in V1 meegebouwd.
