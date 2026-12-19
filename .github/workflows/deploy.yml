@@ -18,32 +18,54 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - run: npm ci # installeert PGlite (een echte Postgres in Node) voor de server-tests in tests/server
       - run: npm test
 
-  deploy:
+  # Bouwen/uploaden en uitrollen zijn bewust aparte jobs:
+  # 1. De opstarttijd van de tweede runner geeft GitHubs artifact-opslag even tijd (voorkomt "Found 0 artifact(s)").
+  # 2. "Re-run failed jobs" herhaalt alleen `deploy` op hetzelfde artifact (voorkomt "Found 2 artifact(s)").
+  stage:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm run stage
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+          include-hidden-files: true
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: stage
     runs-on: ubuntu-latest
     permissions:
       pages: write
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - run: npm run stage
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: _site
       - id: deployment
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wachten vóór herpoging bij tijdelijke Pages-storing
+        if: steps.deployment.outcome == 'failure'
+        run: |
+          echo "::warning title=GitHub Pages-uitrol mislukte::30 seconden wachten en één keer opnieuw proberen"
+          sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
