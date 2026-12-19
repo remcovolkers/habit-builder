@@ -13,12 +13,20 @@ export async function askHabitCoach({ client, context, messages = [], finalize =
   if (error) {
     if (error.name === 'FunctionsFetchError') return { ok: false, reason: 'offline' };
     const status = Number(error.context?.status ?? 0);
+    let body = null;
+    if (typeof error.context?.clone === 'function') {
+      body = await error.context.clone().json().catch(() => null);
+    }
+    const bodyReason = REASONS.includes(body?.reason) ? body.reason : null;
+    const code = typeof body?.code === 'string' ? body.code : null;
+    if (bodyReason) return { ok: false, reason: bodyReason, ...(code ? { code } : {}) };
     if (status === 404) return { ok: false, reason: 'not_deployed' };
     if (status === 401) return { ok: false, reason: 'signed_out' };
     if (status === 403) return { ok: false, reason: 'forbidden' };
     if (status === 429) return { ok: false, reason: 'rate_limited' };
     if (status === 400) return { ok: false, reason: 'invalid' };
     if (status === 500) return { ok: false, reason: 'not_configured' };
+    if (status === 504) return { ok: false, reason: 'timeout' };
     if (status === 502) return { ok: false, reason: 'unavailable' };
     return { ok: false, reason: 'unknown' };
   }
