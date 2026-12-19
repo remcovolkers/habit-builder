@@ -114,13 +114,16 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
   let loading = false;
   let liveAvailable = account.status === 'signed-in' && navigator.onLine !== false;
   let statusNotice = null;
+  let retryableError = false;
   let userTurns = 0;
 
   const s = c.sheet;
   const scrollArea = h('div', { class: 'coach-sheet__scroll' });
   const feedbackSlot = h('div', null);
   const messageList = h('ul', { class: 'coach-sheet__messages', 'aria-live': 'polite' });
-  const statusEl = h('p', { class: 'coach-sheet__status', role: 'status', hidden: true });
+  const statusEl = h('p', { class: 'coach-sheet__status', role: 'status' });
+  const retryBtn = h('button', { type: 'button', id: 'coachRetry', class: 'button button--secondary button--small', hidden: true }, s.retry);
+  const statusBox = h('div', { class: 'coach-sheet__status-box', hidden: true }, statusEl, retryBtn);
   const quickSlot = h('div', { class: 'coach-sheet__quick' });
   const planSlot = h('div', null);
 
@@ -149,7 +152,7 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
     replyCounter,
     h('div', { class: 'coach-sheet__composer-actions' }, sendBtn, finalizeBtn, manualBtn));
 
-  fill(scrollArea, feedbackSlot, messageList, statusEl, quickSlot, planSlot);
+  fill(scrollArea, feedbackSlot, messageList, statusBox, quickSlot, planSlot);
   const body = h('div', { class: 'coach-sheet' }, scrollArea, composer);
 
   let closed = false;
@@ -254,18 +257,22 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
     fill(messageList, ...messages.map((m) => h('li', { class: `coach-msg coach-msg--${m.role}` }, m.text)));
     if (loading) {
       statusEl.textContent = s.loading;
-      statusEl.hidden = false;
+      statusBox.hidden = false;
+      retryBtn.hidden = true;
     } else if (statusNotice) {
       statusEl.textContent = statusNotice;
-      statusEl.hidden = false;
+      statusBox.hidden = false;
+      retryBtn.hidden = !retryableError;
     } else if (userTurns >= COACH_MAX_TURNS) {
       statusEl.textContent = s.turnLimit;
-      statusEl.hidden = false;
+      statusBox.hidden = false;
+      retryBtn.hidden = true;
     } else {
-      statusEl.hidden = true;
+      statusBox.hidden = true;
+      retryBtn.hidden = true;
     }
 
-    const canChat = liveAvailable && !loading && userTurns < COACH_MAX_TURNS;
+    const canChat = liveAvailable && !loading && !retryableError && userTurns < COACH_MAX_TURNS;
     const chips = canChat && quickReplies.length > 0 ? quickReplies : [];
     fill(quickSlot, ...chips.map((text) => h('button', {
       type: 'button',
@@ -275,7 +282,7 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
     }, text)));
 
     renderPlanBox();
-    composer.hidden = !liveAvailable;
+    composer.hidden = !liveAvailable || retryableError;
     replyInput.disabled = !canChat;
     sendBtn.disabled = !canChat;
     finalizeBtn.disabled = !canChat || messages.length === 0;
@@ -288,6 +295,7 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
     if (closed) return;
     loading = true;
     statusNotice = null;
+    retryableError = false;
     render();
     let result;
     try {
@@ -302,6 +310,8 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
       statusNotice = s.errors[result.reason] ?? s.errors.unknown;
       if (['offline', 'signed_out', 'forbidden', 'not_deployed', 'not_configured'].includes(result.reason)) {
         liveAvailable = false;
+      } else if (messages.length === 0) {
+        retryableError = true;
       }
       planBoxOpen = true;
       render();
@@ -328,6 +338,10 @@ export async function openCoachSheet({ habit, snapshot = null, today = state.tod
   }
 
   sendBtn.addEventListener('click', () => sendUserMessage(replyInput.value));
+  retryBtn.addEventListener('click', () => {
+    if (!planInput.value.trim()) planBoxOpen = false;
+    requestCoach();
+  });
   finalizeBtn.addEventListener('click', () => requestCoach({ finalize: true }));
   manualBtn.addEventListener('click', () => {
     planBoxOpen = true;
